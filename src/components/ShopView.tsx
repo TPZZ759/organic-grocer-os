@@ -2,72 +2,75 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Plus,
   Minus,
-  Search,
-  Sparkles,
-  ShieldCheck,
-  AlertTriangle,
-  Truck,
-  Trash2,
-  ExternalLink,
-  SlidersHorizontal,
+  Check,
   Leaf,
-  Fish,
-  Home,
-  FileSearch,
+  ChevronDown,
+  ChevronUp,
+  Info,
+  SlidersHorizontal,
 } from 'lucide-react';
 import type {
   CartLine,
   CatalogItem,
+  DietPreset,
   FoodCategory,
   HouseholdProfile,
   MealSlot,
   StoreId,
 } from '../types';
 import { STORES, STORE_LIST } from '../data/stores';
-import type { BasketAnalysis } from '../engine/nutrition';
 import { emptyNutrients } from '../data/catalog';
 
 interface ShopViewProps {
   catalog: CatalogItem[];
   cart: CartLine[];
-  analysis: BasketAnalysis;
+  presets: DietPreset[];
+  activePresetId: string;
   profile: HouseholdProfile;
-  initialStoreFilter?: StoreId | 'all';
+  searchQuery: string;
+  initialStoreFilter?: StoreId | 'all' | 'national';
+  onSelectPreset: (presetId: string) => void;
   onUpdateLine: (itemId: string, qty: number, cadenceWeeks?: number, mealSlot?: MealSlot) => void;
   onAddCustomItem: (item: CatalogItem) => void;
   onInspectItem: (item: CatalogItem) => void;
-  onGoToCheckout: () => void;
-  onGoToNutrition: () => void;
+  onClearSearch: () => void;
 }
 
-const CATEGORIES: { id: FoodCategory | 'all'; label: string }[] = [
-  { id: 'all', label: 'All Items' },
-  { id: 'meat_organs', label: 'Meat & Organs' },
+const AISLES: { id: FoodCategory | 'all'; label: string }[] = [
+  { id: 'all', label: 'All Products' },
+  { id: 'fresh_produce', label: 'Fresh Vegetables' },
+  { id: 'berries_fruit', label: 'Fruit & Berries' },
+  { id: 'meat_organs', label: 'Meat & Poultry' },
   { id: 'wild_seafood', label: 'Wild Seafood' },
-  { id: 'eggs_dairy', label: 'Eggs & Dairy' },
-  { id: 'fresh_produce', label: 'Fresh Produce' },
-  { id: 'berries_fruit', label: 'Berries & Fruit' },
-  { id: 'pantry_seeds', label: 'Seeds & Pantry' },
-  { id: 'non_toxic_home', label: 'Non-Toxic Home' },
+  { id: 'eggs_dairy', label: 'Eggs, Milk & Dairy' },
+  { id: 'bakery_grains', label: 'Bakery & Grains' },
+  { id: 'pantry_seeds', label: 'Pantry, Oils & Drinks' },
+  { id: 'non_toxic_home', label: 'Non-Toxic Home & Body' },
 ];
+
+type SortMode = 'featured' | 'price_asc' | 'price_desc' | 'instant_first';
 
 export const ShopView: React.FC<ShopViewProps> = ({
   catalog,
   cart,
-  analysis,
+  presets,
+  activePresetId,
   profile,
+  searchQuery,
   initialStoreFilter = 'all',
+  onSelectPreset,
   onUpdateLine,
   onAddCustomItem,
   onInspectItem,
-  onGoToCheckout,
-  onGoToNutrition,
+  onClearSearch,
 }) => {
-  const [search, setSearch] = useState('');
-  const [selectedStore, setSelectedStore] = useState<StoreId | 'all'>(initialStoreFilter);
-  const [selectedCat, setSelectedCat] = useState<FoodCategory | 'all'>('all');
+  const [selectedAisle, setSelectedAisle] = useState<FoodCategory | 'all'>('all');
+  const [selectedStore, setSelectedStore] = useState<StoreId | 'all' | 'national'>(
+    initialStoreFilter
+  );
   const [inSeasonOnly, setInSeasonOnly] = useState(false);
-  const [hideTraps, setHideTraps] = useState(true);
+  const [sortBy, setSortBy] = useState<SortMode>('featured');
+  const [showStarters, setShowStarters] = useState(true);
   const [showCustomModal, setShowCustomModal] = useState(false);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
 
@@ -91,27 +94,60 @@ export const ShopView: React.FC<ShopViewProps> = ({
     return m;
   }, [cart]);
 
+  // Clean everyday catalog (exclude warning traps like farmed salmon & excess-iodine kelp)
+  const cleanCatalog = useMemo(
+    () => catalog.filter((i) => !i.isFarmedSeafood && i.id !== 'pantry_kelp_trap'),
+    [catalog]
+  );
+
+  // Live aisle counts
+  const aisleCounts = useMemo(() => {
+    const counts: Record<string, number> = { all: cleanCatalog.length };
+    cleanCatalog.forEach((i) => {
+      counts[i.category] = (counts[i.category] ?? 0) + 1;
+    });
+    return counts;
+  }, [cleanCatalog]);
+
   const filteredCatalog = useMemo(() => {
-    return catalog.filter((item) => {
-      if (hideTraps && (item.isFarmedSeafood || item.id === 'pantry_kelp_trap')) return false;
-      if (selectedStore !== 'all' && item.storeId !== selectedStore) return false;
-      if (selectedCat !== 'all' && item.category !== selectedCat) return false;
+    const list = cleanCatalog.filter((item) => {
+      if (selectedStore === 'national') {
+        if (item.storeId !== 'wholesome' && item.storeId !== 'biome') return false;
+      } else if (selectedStore !== 'all' && item.storeId !== selectedStore) {
+        return false;
+      }
+      if (selectedAisle !== 'all' && item.category !== selectedAisle) return false;
       if (inSeasonOnly && item.peakSeasons && !item.peakSeasons.includes(profile.season)) {
         return false;
       }
-      if (search.trim()) {
-        const q = search.toLowerCase();
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase().trim();
         const hit =
           item.name.toLowerCase().includes(q) ||
           item.sourcingNote.toLowerCase().includes(q) ||
           (item.research?.farmOrBrandOrigin.toLowerCase().includes(q) ?? false) ||
+          (item.research?.fullIngredients.toLowerCase().includes(q) ?? false) ||
           STORES[item.storeId].name.toLowerCase().includes(q) ||
           item.certBadges.some((b) => b.toLowerCase().includes(q));
         if (!hit) return false;
       }
       return true;
     });
-  }, [catalog, hideTraps, selectedStore, selectedCat, inSeasonOnly, profile.season, search]);
+
+    if (sortBy === 'price_asc') {
+      return [...list].sort((a, b) => a.priceAud - b.priceAud);
+    }
+    if (sortBy === 'price_desc') {
+      return [...list].sort((a, b) => b.priceAud - a.priceAud);
+    }
+    if (sortBy === 'instant_first') {
+      return [...list].sort((a, b) => {
+        const score = (x: CatalogItem) => (x.shopifyVariantId ? 2 : x.ceresSlug ? 1 : 0);
+        return score(b) - score(a);
+      });
+    }
+    return list;
+  }, [cleanCatalog, selectedStore, selectedAisle, inSeasonOnly, profile.season, searchQuery, sortBy]);
 
   const handleCreateCustom = (e: React.FormEvent) => {
     e.preventDefault();
@@ -128,7 +164,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
       priceBasis: 'est',
       imageUrl: customImageUrl.trim() || undefined,
       certBadges: ['Custom Item'],
-      sourcingNote: 'User-added bespoke catalog item',
+      sourcingNote: 'Added by shopper',
       productUrl: customUrl.trim() || STORES[customStore].url,
       mealSlot: isNonFood ? 'non_food' : 'dinner',
       isStrictlyOrganic: true,
@@ -147,554 +183,404 @@ export const ShopView: React.FC<ShopViewProps> = ({
     setShowCustomModal(false);
   };
 
+  const activeAisleLabel =
+    AISLES.find((a) => a.id === selectedAisle)?.label ?? 'All Products';
+
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-      {/* LEFT: UNIFIED MULTI-STORE CATALOG WITH IMAGES & DOSSIERS */}
-      <div className="xl:col-span-8 space-y-4">
-        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-sm space-y-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative flex-1 min-w-[220px]">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)]" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search beef, sardines, farms, soapberries, toothpaste..."
-                className="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-emerald-600/40"
-              />
+    <div className="space-y-6">
+      {/* Everyday Starter Baskets Strip (Calm, Collapsible, Plain English) */}
+      {!searchQuery.trim() && selectedAisle === 'all' && (
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-lg font-bold">
+                Quick Starter Baskets
+              </h2>
+              <p className="text-sm text-[var(--text-secondary)]">
+                New here or short on time? Load a complete Australian organic shop in one click,
+                then swap anything you like.
+              </p>
+            </div>
+            <button
+              onClick={() => setShowStarters((s) => !s)}
+              className="text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer shrink-0"
+            >
+              {showStarters ? (
+                <>
+                  Hide <ChevronUp className="w-4 h-4" />
+                </>
+              ) : (
+                <>
+                  Show <ChevronDown className="w-4 h-4" />
+                </>
+              )}
+            </button>
+          </div>
+
+          {showStarters && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-4">
+              {presets.map((p) => {
+                const active = activePresetId === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    onClick={() => onSelectPreset(p.id)}
+                    className={`text-left rounded-xl border p-4 transition cursor-pointer flex flex-col justify-between gap-2 ${
+                      active
+                        ? 'border-[var(--accent-forest)] bg-[var(--accent-mint)]/50 ring-1 ring-[var(--accent-forest)]'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] hover:border-[var(--accent-forest)]/50'
+                    }`}
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-sm text-[var(--text-primary)]">
+                          {p.shortLabel}
+                        </span>
+                        <span className="font-mono-num text-sm font-bold text-[var(--accent-forest)]">
+                          ~${p.approxWeeklyAud}/wk
+                        </span>
+                      </div>
+                      <p className="text-xs text-[var(--text-secondary)] leading-relaxed line-clamp-2">
+                        {p.tagline}
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-between text-xs pt-1">
+                      <span className="text-[var(--text-secondary)]">{p.badge}</span>
+                      <span className="font-semibold text-[var(--accent-forest)] inline-flex items-center gap-1">
+                        {active ? (
+                          <>
+                            <Check className="w-3.5 h-3.5" /> Loaded
+                          </>
+                        ) : (
+                          'Load Basket →'
+                        )}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Real Supermarket Layout: Clean Left Aisle Nav + Spacious Product Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+        {/* LEFT AISLE SIDEBAR */}
+        <aside className="lg:col-span-3 lg:sticky lg:top-32 space-y-6">
+          {/* Aisles */}
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-1">
+            <div className="px-2 pb-2 text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+              Shop by Aisle
+            </div>
+            <div className="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0">
+              {AISLES.map((a) => {
+                const active = selectedAisle === a.id;
+                const count = aisleCounts[a.id] ?? 0;
+                return (
+                  <button
+                    key={a.id}
+                    onClick={() => setSelectedAisle(a.id)}
+                    className={`px-3 py-2.5 rounded-xl text-sm font-medium transition flex items-center justify-between gap-3 shrink-0 cursor-pointer text-left ${
+                      active
+                        ? 'bg-[var(--accent-forest)] text-white dark:text-emerald-950 font-semibold'
+                        : 'text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
+                    }`}
+                  >
+                    <span>{a.label}</span>
+                    <span
+                      className={`text-xs font-mono-num ${
+                        active ? 'opacity-90' : 'text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Store & Delivery Filter */}
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
+            <div className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] flex items-center gap-1.5">
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              Filter Store &amp; Season
             </div>
 
-            <select
-              value={selectedStore}
-              onChange={(e) => setSelectedStore(e.target.value as StoreId | 'all')}
-              className="px-3 py-2 text-sm rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-primary)]"
-            >
-              <option value="all">All Verified Stores ({STORE_LIST.length})</option>
-              {STORE_LIST.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.shortName} ({s.deliveryDays})
-                </option>
-              ))}
-            </select>
+            <div className="space-y-2">
+              <label className="block text-xs font-medium text-[var(--text-secondary)]">
+                Delivery Area / Store
+              </label>
+              <select
+                value={selectedStore}
+                onChange={(e) =>
+                  setSelectedStore(e.target.value as StoreId | 'all' | 'national')
+                }
+                className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm font-medium cursor-pointer"
+              >
+                <option value="all">All Verified Stores</option>
+                <option value="national">Ships Australia-Wide (Any Postcode)</option>
+                {STORE_LIST.filter((s) => s.id !== 'greensoul').map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-            <button
-              onClick={() => setInSeasonOnly((v) => !v)}
-              className={`px-3 py-2 text-xs font-medium rounded-xl border transition flex items-center gap-1.5 cursor-pointer ${
-                inSeasonOnly
-                  ? 'bg-emerald-700 text-white border-emerald-700'
-                  : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <Leaf className="w-3.5 h-3.5" />
-              Peak {profile.season.charAt(0).toUpperCase() + profile.season.slice(1)} Only
-            </button>
-
-            <button
-              onClick={() => setHideTraps((v) => !v)}
-              className={`px-3 py-2 text-xs font-medium rounded-xl border transition flex items-center gap-1.5 cursor-pointer ${
-                !hideTraps
-                  ? 'bg-amber-600/15 text-amber-700 dark:text-amber-400 border-amber-500/40'
-                  : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
-              }`}
-              title="Toggle visibility of flagged farmed-salmon & kelp UL traps"
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              {hideTraps ? 'Traps Hidden' : 'Showing Traps'}
-            </button>
+            <label className="flex items-center gap-2.5 text-sm cursor-pointer pt-1">
+              <input
+                type="checkbox"
+                checked={inSeasonOnly}
+                onChange={(e) => setInSeasonOnly(e.target.checked)}
+                className="w-4 h-4 accent-[var(--accent-forest)]"
+              />
+              <span>In season now ({profile.season})</span>
+            </label>
 
             <button
               onClick={() => setShowCustomModal(true)}
-              className="px-3 py-2 text-xs font-semibold rounded-xl bg-[var(--accent-forest)] text-white dark:text-emerald-950 hover:opacity-90 transition flex items-center gap-1.5 cursor-pointer"
+              className="w-full py-2.5 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm font-semibold hover:border-[var(--accent-forest)] transition cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" />
-              Add Custom
+              + Add Your Own Item
             </button>
           </div>
+        </aside>
 
-          {/* Category Pills */}
-          <div className="flex flex-wrap gap-1.5">
-            {CATEGORIES.map((c) => {
-              const active = selectedCat === c.id;
-              return (
-                <button
-                  key={c.id}
-                  onClick={() => setSelectedCat(c.id)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-medium transition cursor-pointer ${
-                    active
-                      ? 'bg-[var(--accent-forest)] text-white dark:text-emerald-950 shadow-xs'
-                      : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {c.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Product Cards with Real Photos */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {filteredCatalog.map((item) => {
-            const line = cartMap[item.id];
-            const inCart = Boolean(line && line.qtyPerOrder > 0);
-            const store = STORES[item.storeId];
-            const showImg = Boolean(item.imageUrl && !brokenImages[item.id]);
-            const isOffSeason =
-              (item.category === 'fresh_produce' || item.category === 'berries_fruit') &&
-              item.storage !== 'freezer' &&
-              item.peakSeasons &&
-              !item.peakSeasons.includes(profile.season);
-
-            const proteinPerUnit =
-              !item.isNonFood && item.edibleGramsPerUnit > 0
-                ? (item.nutrientsPer100g.protein * item.edibleGramsPerUnit) / 100
-                : 0;
-            const costPer100gProt =
-              proteinPerUnit >= 15 ? (item.priceAud / proteinPerUnit) * 100 : null;
-
-            return (
-              <div
-                key={item.id}
-                className={`rounded-2xl border overflow-hidden transition flex flex-col justify-between ${
-                  item.isFarmedSeafood
-                    ? 'border-red-500/50 bg-red-500/5'
-                    : inCart
-                    ? 'border-emerald-600/60 bg-[var(--bg-surface)] ring-1 ring-emerald-600/20 shadow-sm'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-emerald-600/40'
-                }`}
-              >
-                <div>
-                  {/* Photo Strip */}
-                  <div
-                    onClick={() => onInspectItem(item)}
-                    className="h-40 w-full bg-white border-b border-[var(--border-subtle)] relative overflow-hidden cursor-pointer group flex items-center justify-center"
+        {/* MAIN PRODUCT GRID */}
+        <div className="lg:col-span-9 space-y-4">
+          {/* Clean Aisle Title & Sort Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-[var(--border-subtle)]">
+            <div>
+              <h1 className="font-display text-2xl font-bold">
+                {searchQuery.trim()
+                  ? `Search: "${searchQuery.trim()}"`
+                  : activeAisleLabel}
+              </h1>
+              <p className="text-sm text-[var(--text-secondary)]">
+                {filteredCatalog.length}{' '}
+                {filteredCatalog.length === 1 ? 'product' : 'products'} · Strictly certified
+                organic &amp; audited clean
+                {searchQuery.trim() && (
+                  <button
+                    onClick={onClearSearch}
+                    className="ml-2 underline text-[var(--accent-forest)] font-semibold cursor-pointer"
                   >
-                    {showImg ? (
-                      <img
-                        src={item.imageUrl}
-                        alt={item.name}
-                        loading="lazy"
-                        onError={() => setBrokenImages((b) => ({ ...b, [item.id]: true }))}
-                        className={`w-full h-full group-hover:scale-105 transition-transform duration-300 ${
-                          item.isNonFood ? 'object-contain p-2.5' : 'object-cover'
-                        }`}
-                      />
-                    ) : (
-                      <div className="flex flex-col items-center justify-center text-emerald-800/40 p-4">
-                        <Leaf className="w-9 h-9 mb-1" />
-                        <span className="text-[10px] font-bold uppercase tracking-wider">
-                          {item.category.replace('_', ' ')}
-                        </span>
+                    Clear search
+                  </button>
+                )}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 text-sm">
+              <label htmlFor="rfa-sort" className="text-[var(--text-secondary)]">
+                Sort:
+              </label>
+              <select
+                id="rfa-sort"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as SortMode)}
+                className="px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-sm font-medium cursor-pointer"
+              >
+                <option value="featured">Recommended</option>
+                <option value="price_asc">Price: Low to High</option>
+                <option value="price_desc">Price: High to Low</option>
+                <option value="instant_first">1-Click Checkout First</option>
+              </select>
+            </div>
+          </div>
+
+          {filteredCatalog.length === 0 ? (
+            <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-12 text-center space-y-3">
+              <p className="font-display text-lg font-semibold">No matching products found</p>
+              <p className="text-sm text-[var(--text-secondary)]">
+                Try clearing your search or switching back to All Verified Stores.
+              </p>
+              <button
+                onClick={() => {
+                  setSelectedAisle('all');
+                  setSelectedStore('all');
+                  setInSeasonOnly(false);
+                  onClearSearch();
+                }}
+                className="px-4 py-2 rounded-xl bg-[var(--accent-forest)] text-white dark:text-emerald-950 text-sm font-semibold cursor-pointer"
+              >
+                Show All Products
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
+              {filteredCatalog.map((item) => {
+                const line = cartMap[item.id];
+                const inCart = Boolean(line && line.qtyPerOrder > 0);
+                const store = STORES[item.storeId];
+                const showImg = Boolean(item.imageUrl && !brokenImages[item.id]);
+                const shipsNational =
+                  item.storeId === 'wholesome' || item.storeId === 'biome';
+
+                return (
+                  <article
+                    key={item.id}
+                    className={`rounded-2xl border bg-[var(--bg-surface)] overflow-hidden flex flex-col justify-between transition ${
+                      inCart
+                        ? 'border-[var(--accent-forest)] ring-1 ring-[var(--accent-forest)]/25'
+                        : 'border-[var(--border-subtle)] hover:border-[var(--accent-forest)]/50'
+                    }`}
+                  >
+                    <div>
+                      {/* Clean Uncluttered Retail Product Photo */}
+                      <div
+                        onClick={() => onInspectItem(item)}
+                        className="aspect-[4/3] w-full bg-white border-b border-[var(--border-subtle)] overflow-hidden cursor-pointer group flex items-center justify-center relative"
+                      >
+                        {showImg ? (
+                          <img
+                            src={item.imageUrl}
+                            alt={item.name}
+                            loading="lazy"
+                            onError={() =>
+                              setBrokenImages((b) => ({ ...b, [item.id]: true }))
+                            }
+                            className={`w-full h-full group-hover:scale-[1.03] transition-transform duration-300 ${
+                              item.isNonFood || item.storeId === 'wholesome'
+                                ? 'object-contain p-4'
+                                : 'object-cover'
+                            }`}
+                          />
+                        ) : (
+                          <Leaf className="w-10 h-10 text-emerald-700/30" />
+                        )}
                       </div>
-                    )}
 
-                    {/* Top-left Store Badge */}
-                    <span
-                      className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md text-[10px] font-bold text-white shadow-xs"
-                      style={{ backgroundColor: store.accentColor }}
-                    >
-                      {store.shortName}
-                    </span>
+                      {/* Clean Retail Product Copy */}
+                      <div className="p-4 space-y-2">
+                        <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+                          <span className="font-medium truncate">
+                            {store.name}
+                          </span>
+                          {shipsNational && (
+                            <span className="shrink-0 font-semibold text-[var(--accent-forest)]">
+                              AU-Wide
+                            </span>
+                          )}
+                        </div>
 
-                    {/* Top-right Shelf Life & Season Badge */}
-                    <div className="absolute top-2.5 right-2.5 flex items-center gap-1 font-mono-num text-[10px]">
-                      {item.shelfLifeDays && !item.isNonFood && (
-                        <span
-                          className={`px-1.5 py-0.5 rounded font-bold shadow-xs ${
-                            item.shelfLifeDays <= 4 && item.storage !== 'freezer'
-                              ? 'bg-rose-600 text-white'
-                              : 'bg-black/75 text-white'
-                          }`}
-                        >
-                          {item.storage === 'freezer'
-                            ? `Freezer ${item.freezerDays ?? 120}d`
-                            : `${item.shelfLifeDays}d fresh`}
-                        </span>
-                      )}
-                      {isOffSeason && (
-                        <span className="px-1.5 py-0.5 rounded bg-amber-500 text-black font-bold shadow-xs">
-                          Off-season
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Bottom-right Dossier Hint */}
-                    <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/70 text-white text-[10px] font-semibold inline-flex items-center gap-1 opacity-90 group-hover:opacity-100">
-                      <FileSearch className="w-3 h-3" /> Research Dossier
-                    </span>
-                  </div>
-
-                  {/* Card Details */}
-                  <div className="p-4 space-y-2">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
                         <h3
                           onClick={() => onInspectItem(item)}
-                          className="text-sm font-bold leading-snug text-[var(--text-primary)] cursor-pointer hover:text-emerald-700 dark:hover:text-emerald-400"
+                          className="text-[15px] font-bold leading-snug text-[var(--text-primary)] cursor-pointer hover:text-[var(--accent-forest)] line-clamp-2 min-h-[2.6rem]"
                         >
                           {item.name}
                         </h3>
-                        <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                          {item.unitLabel}
-                          {costPer100gProt && (
-                            <span className="ml-1.5 font-mono-num text-emerald-700 dark:text-emerald-400 font-semibold">
-                              · ${costPer100gProt.toFixed(2)}/100g P
-                            </span>
-                          )}
+
+                        <div className="flex items-baseline justify-between gap-2 pt-0.5">
+                          <span className="text-lg font-bold font-mono-num text-[var(--text-primary)]">
+                            ${item.priceAud.toFixed(2)}
+                          </span>
+                          <span className="text-xs text-[var(--text-secondary)] truncate">
+                            {item.unitLabel}
+                          </span>
+                        </div>
+
+                        <p className="text-xs text-[var(--text-secondary)] leading-relaxed line-clamp-2">
+                          {item.research?.whyOrganicOrPurityRisk ?? item.sourcingNote}
                         </p>
                       </div>
-                      <div className="text-right shrink-0">
-                        <div className="text-base font-bold font-mono-num text-[var(--text-primary)]">
-                          ${item.priceAud.toFixed(2)}
-                        </div>
-                        <div className="text-[10px] uppercase tracking-wider text-[var(--text-secondary)]">
-                          {item.priceBasis === 'live' ? 'Live AUD' : 'Est AUD'}
-                        </div>
-                      </div>
                     </div>
 
-                    {item.research?.farmOrBrandOrigin && (
-                      <div className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300 truncate">
-                        Origin: {item.research.farmOrBrandOrigin}
-                      </div>
-                    )}
-
-                    <div className="flex flex-wrap gap-1">
-                      {item.isFish && (
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300">
-                          <Fish className="w-2.5 h-2.5" /> Dinner Only
-                        </span>
-                      )}
-                      {item.category === 'non_toxic_home' && (
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-teal-500/15 text-teal-700 dark:text-teal-300">
-                          <Home className="w-2.5 h-2.5" /> Non-Toxic
-                        </span>
-                      )}
-                      {item.shopifyVariantId && (
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-600 text-white">
-                          ⚡ 1-Click Cart
-                        </span>
-                      )}
-                      {item.ceresSlug && (
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-900 dark:text-amber-300">
-                          ⚡ CERES Auto-Fill
-                        </span>
-                      )}
-                      {item.certBadges.slice(0, 3).map((b) => (
-                        <span
-                          key={b}
-                          className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${
-                            b.includes('AVOID') || b.includes('Warning') || b.includes('Caution')
-                              ? 'bg-red-500/15 text-red-700 dark:text-red-300 font-semibold'
-                              : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
-                          }`}
-                        >
-                          {b}
-                        </span>
-                      ))}
-                    </div>
-
-                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed line-clamp-2">
-                      {item.research?.whyOrganicOrPurityRisk ?? item.sourcingNote}
-                    </p>
-                    {item.bulkDiscount && (
-                      <div className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
-                        ★ Bulk deal: {item.bulkDiscount.label}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Controls Footer */}
-                <div className="px-4 py-3 border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)]/60 flex items-center justify-between gap-2">
-                  <a
-                    href={item.productUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-[11px] text-[var(--text-secondary)] hover:text-emerald-700 dark:hover:text-emerald-400 inline-flex items-center gap-1"
-                  >
-                    Store Page <ExternalLink className="w-3 h-3" />
-                  </a>
-
-                  {inCart ? (
-                    <div className="flex items-center gap-2">
-                      <select
-                        value={line.cadenceWeeks}
-                        onChange={(e) =>
-                          onUpdateLine(
-                            item.id,
-                            line.qtyPerOrder,
-                            Number(e.target.value),
-                            line.mealSlot
-                          )
-                        }
-                        title="Order frequency (cadence)"
-                        className="text-[11px] font-mono-num px-2 py-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)]"
-                      >
-                        <option value={1}>Every 1 wk</option>
-                        <option value={2}>Every 2 wks</option>
-                        <option value={3}>Every 3 wks</option>
-                        <option value={4}>Every 4 wks</option>
-                        <option value={6}>Every 6 wks</option>
-                        <option value={8}>Every 8 wks</option>
-                        <option value={9}>Every 9 wks</option>
-                        <option value={12}>Every 12 wks</option>
-                        <option value={26}>Every 6 mo</option>
-                        <option value={52}>Annual (52w)</option>
-                      </select>
-
-                      <div className="inline-flex items-center rounded-lg border border-emerald-600/50 bg-emerald-600/10">
-                        <button
-                          onClick={() =>
-                            onUpdateLine(
-                              item.id,
-                              Math.max(
-                                0,
-                                Number(
-                                  (
-                                    line.qtyPerOrder -
-                                    (line.qtyPerOrder <= 2 && line.qtyPerOrder % 1 !== 0 ? 0.5 : 1)
-                                  ).toFixed(2)
+                    {/* Clean Action Footer */}
+                    <div className="px-4 pb-4 pt-2 space-y-2">
+                      {inCart ? (
+                        <div className="flex items-center gap-2">
+                          <div className="flex-1 flex items-center justify-between rounded-xl border border-[var(--accent-forest)] bg-[var(--accent-mint)]/40">
+                            <button
+                              onClick={() =>
+                                onUpdateLine(
+                                  item.id,
+                                  Math.max(
+                                    0,
+                                    Number(
+                                      (
+                                        line.qtyPerOrder -
+                                        (line.qtyPerOrder <= 2 && line.qtyPerOrder % 1 !== 0
+                                          ? 0.5
+                                          : 1)
+                                      ).toFixed(2)
+                                    )
+                                  ),
+                                  line.cadenceWeeks,
+                                  line.mealSlot
                                 )
-                              ),
-                              line.cadenceWeeks,
-                              line.mealSlot
-                            )
-                          }
-                          className="p-1.5 hover:bg-emerald-600/20 rounded-l-lg cursor-pointer"
-                        >
-                          <Minus className="w-3.5 h-3.5" />
-                        </button>
-                        <span className="px-2 text-xs font-bold font-mono-num min-w-[28px] text-center">
-                          {line.qtyPerOrder}
-                        </span>
+                              }
+                              className="px-3.5 py-2.5 hover:bg-[var(--accent-mint)] rounded-l-xl cursor-pointer"
+                              aria-label="Remove one"
+                            >
+                              <Minus className="w-4 h-4" />
+                            </button>
+                            <span className="font-mono-num text-sm font-bold">
+                              {line.qtyPerOrder} in basket
+                            </span>
+                            <button
+                              onClick={() =>
+                                onUpdateLine(
+                                  item.id,
+                                  Number((line.qtyPerOrder + 1).toFixed(2)),
+                                  line.cadenceWeeks,
+                                  line.mealSlot
+                                )
+                              }
+                              className="px-3.5 py-2.5 hover:bg-[var(--accent-mint)] rounded-r-xl cursor-pointer"
+                              aria-label="Add one more"
+                            >
+                              <Plus className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
                         <button
                           onClick={() =>
-                            onUpdateLine(
-                              item.id,
-                              Number((line.qtyPerOrder + 1).toFixed(2)),
-                              line.cadenceWeeks,
-                              line.mealSlot
-                            )
+                            onUpdateLine(item.id, 1, item.defaultCadenceWeeks, item.mealSlot)
                           }
-                          className="p-1.5 hover:bg-emerald-600/20 rounded-r-lg cursor-pointer"
+                          className="w-full py-2.5 px-4 rounded-xl bg-[var(--accent-forest)] text-white dark:text-emerald-950 text-sm font-bold hover:opacity-90 transition inline-flex items-center justify-center gap-1.5 cursor-pointer"
                         >
-                          <Plus className="w-3.5 h-3.5" />
+                          <Plus className="w-4 h-4" />
+                          Add to Basket
                         </button>
-                      </div>
+                      )}
+
+                      <button
+                        onClick={() => onInspectItem(item)}
+                        className="w-full py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--accent-forest)] inline-flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <Info className="w-3.5 h-3.5" />
+                        Ingredients, Origin &amp; Safety Report
+                      </button>
                     </div>
-                  ) : (
-                    <button
-                      onClick={() =>
-                        onUpdateLine(item.id, 1, item.defaultCadenceWeeks, item.mealSlot)
-                      }
-                      className="px-3 py-1.5 text-xs font-semibold rounded-xl bg-[var(--bg-subtle)] hover:bg-[var(--accent-forest)] hover:text-white dark:hover:text-emerald-950 transition inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      <Plus className="w-3.5 h-3.5" /> Add
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* RIGHT: STICKY UNIFIED ONE-PLACE BASKET */}
-      <aside className="xl:col-span-4 xl:sticky xl:top-4 space-y-4">
-        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-md space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="font-display text-lg font-semibold">Unified One-Place Basket</h2>
-              <p className="text-xs text-[var(--text-secondary)]">
-                {profile.peopleCount} {profile.peopleCount === 1 ? 'person' : 'people'} ·{' '}
-                {profile.suburb} {profile.postcode}
-              </p>
-            </div>
-            <span
-              className={`px-2.5 py-1 rounded-full text-xs font-bold font-mono-num ${
-                analysis.nrvMetCount === analysis.nrvTotalCount && analysis.ulBreachCount === 0
-                  ? 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-300'
-                  : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-              }`}
-            >
-              NRV {analysis.nrvMetCount}/{analysis.nrvTotalCount}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="rounded-xl bg-[var(--bg-subtle)] p-3">
-              <div className="text-[11px] text-[var(--text-secondary)]">Amortized / Week</div>
-              <div className="text-xl font-bold font-mono-num text-[var(--text-primary)]">
-                ${analysis.weeklyAmortizedTotalAud.toFixed(2)}
-              </div>
-              <div className="text-[10px] text-[var(--text-secondary)] font-mono-num">
-                Food ${(analysis.weeklyAmortizedFoodAud + analysis.weeklyAmortizedDeliveryAud).toFixed(0)} · Home ${analysis.weeklyAmortizedNonFoodAud.toFixed(0)}
-              </div>
-            </div>
-            <div className="rounded-xl bg-[var(--bg-subtle)] p-3">
-              <div className="text-[11px] text-[var(--text-secondary)]">Cost / Meal · Protein</div>
-              <div className="text-xl font-bold font-mono-num text-[var(--text-primary)]">
-                ${analysis.costPerMealAud.toFixed(2)}
-              </div>
-              <div className="text-[10px] text-emerald-700 dark:text-emerald-400 font-mono-num">
-                ${analysis.costPer100gProteinAud.toFixed(2)} / 100g prot
-              </div>
-            </div>
-            <div className="rounded-xl bg-[var(--bg-subtle)] p-3">
-              <div className="text-[11px] text-[var(--text-secondary)]">Daily / Person</div>
-              <div className="text-sm font-bold font-mono-num">
-                {Math.round(analysis.perPersonDaily.kcal)} kcal ·{' '}
-                {analysis.perPersonDaily.protein.toFixed(0)}g P
-              </div>
-              <div className="text-[10px] text-[var(--text-secondary)] font-mono-num">
-                Fiber {analysis.perPersonDaily.fiber.toFixed(1)}g · Ca {Math.round(analysis.perPersonDaily.calcium)}mg
-              </div>
-            </div>
-            <div className="rounded-xl bg-[var(--bg-subtle)] p-3">
-              <div className="text-[11px] text-[var(--text-secondary)]">Purity · Season</div>
-              <div className="text-sm font-bold font-mono-num flex items-center gap-1">
-                <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                {analysis.purityScore}% · {analysis.seasonalAlignmentPct}%
-              </div>
-              <div className="text-[10px] text-[var(--text-secondary)]">
-                {analysis.ulBreachCount === 0 ? '0 UL Breaches' : `${analysis.ulBreachCount} UL Breach!`}
-              </div>
-            </div>
-          </div>
-
-          {analysis.safetyAlerts.length > 0 && (
-            <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-1.5">
-              <div className="text-xs font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
-                <AlertTriangle className="w-3.5 h-3.5" />
-                {analysis.safetyAlerts.length} Guardrail Alert(s)
-              </div>
-              {analysis.safetyAlerts.slice(0, 2).map((a) => (
-                <p key={a.id} className="text-[11px] text-amber-900/90 dark:text-amber-200/90">
-                  • {a.title}
-                </p>
-              ))}
-            </div>
-          )}
-
-          <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1">
-            {analysis.storeSummaries.map((s) => {
-              const meta = STORES[s.storeId];
-              const freeThresh = meta.freeDeliveryOverAud;
-              const pctFree =
-                freeThresh && freeThresh > 0
-                  ? Math.min(100, (s.thisWeekFoodAud / freeThresh) * 100)
-                  : 100;
-
-              return (
-                <div
-                  key={s.storeId}
-                  className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 space-y-2"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="w-2.5 h-2.5 rounded-full"
-                        style={{ backgroundColor: meta.accentColor }}
-                      />
-                      <span className="text-xs font-bold">{meta.shortName}</span>
-                    </div>
-                    <span className="text-xs font-mono-num font-semibold">
-                      ${s.weeklyAmortizedFoodAud.toFixed(2)}/wk
-                    </span>
-                  </div>
-
-                  {freeThresh && freeThresh > 0 && s.thisWeekFoodAud > 0 && (
-                    <div className="space-y-1">
-                      <div className="flex justify-between text-[10px] text-[var(--text-secondary)]">
-                        <span className="inline-flex items-center gap-1">
-                          <Truck className="w-3 h-3" />
-                          {s.amountToFreeDelivery === 0
-                            ? 'FREE delivery unlocked!'
-                            : `Add $${s.amountToFreeDelivery?.toFixed(2)} for FREE delivery`}
-                        </span>
-                        <span className="font-mono-num">
-                          ${s.thisWeekFoodAud.toFixed(0)}/${freeThresh}
-                        </span>
-                      </div>
-                      <div className="h-1.5 w-full rounded-full bg-[var(--bg-subtle)] overflow-hidden">
-                        <div
-                          className={`h-full rounded-full transition-all ${
-                            pctFree >= 100 ? 'bg-emerald-600' : 'bg-amber-500'
-                          }`}
-                          style={{ width: `${pctFree}%` }}
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="space-y-1">
-                    {s.lines.map(({ line, item, scaledQtyPerOrder, weeklyAmortizedAud }) => (
-                      <div
-                        key={item.id}
-                        className="flex items-center justify-between gap-2 text-[11px] py-0.5"
-                      >
-                        <span className="truncate text-[var(--text-primary)] flex-1">
-                          <span className="font-mono-num font-semibold text-emerald-700 dark:text-emerald-400">
-                            {scaledQtyPerOrder}×
-                          </span>{' '}
-                          {item.name}
-                          {line.cadenceWeeks > 1 && (
-                            <span className="text-[10px] text-[var(--text-secondary)] ml-1">
-                              (/{line.cadenceWeeks}w)
-                            </span>
-                          )}
-                        </span>
-                        <span className="font-mono-num text-[var(--text-secondary)] shrink-0">
-                          ${weeklyAmortizedAud.toFixed(2)}
-                        </span>
-                        <button
-                          onClick={() => onUpdateLine(item.id, 0)}
-                          className="text-[var(--text-secondary)] hover:text-red-600 cursor-pointer"
-                          title="Remove from basket"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="grid grid-cols-2 gap-2 pt-2">
-            <button
-              onClick={onGoToNutrition}
-              className="py-2.5 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-xs font-semibold hover:border-emerald-600 transition flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
-              Inspect 30+ NRVs
-            </button>
-            <button
-              onClick={onGoToCheckout}
-              className="py-2.5 px-3 rounded-xl bg-[var(--accent-forest)] text-white dark:text-emerald-950 text-xs font-bold hover:opacity-90 transition flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <Truck className="w-3.5 h-3.5" />
-              Dispatch Carts →
-            </button>
-          </div>
-        </div>
-      </aside>
-
-      {/* CUSTOM ITEM MODAL */}
+      {/* Add Custom Item Modal */}
       {showCustomModal && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+          onClick={() => setShowCustomModal(false)}
+        >
           <form
             onSubmit={handleCreateCustom}
+            onClick={(e) => e.stopPropagation()}
             className="w-full max-w-md rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-2xl space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h3 className="font-display text-lg font-semibold">Add Custom Product</h3>
+              <h3 className="font-display text-lg font-bold">Add Your Own Product</h3>
               <button
                 type="button"
                 onClick={() => setShowCustomModal(false)}
-                className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                className="text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 Close
               </button>
@@ -706,8 +592,8 @@ export const ShopView: React.FC<ShopViewProps> = ({
                   required
                   value={customName}
                   onChange={(e) => setCustomName(e.target.value)}
-                  placeholder="e.g., Organic Grass-Fed Beef Liver 250g"
-                  className="w-full px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]"
+                  placeholder="e.g., Local Organic Strawberries 250g"
+                  className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -716,23 +602,23 @@ export const ShopView: React.FC<ShopViewProps> = ({
                   <select
                     value={customStore}
                     onChange={(e) => setCustomStore(e.target.value as StoreId)}
-                    className="w-full px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]"
+                    className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]"
                   >
                     {STORE_LIST.map((s) => (
                       <option key={s.id} value={s.id}>
-                        {s.shortName}
+                        {s.name}
                       </option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium mb-1">Category</label>
+                  <label className="block text-xs font-medium mb-1">Aisle</label>
                   <select
                     value={customCat}
                     onChange={(e) => setCustomCat(e.target.value as FoodCategory)}
-                    className="w-full px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]"
+                    className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]"
                   >
-                    {CATEGORIES.filter((c) => c.id !== 'all').map((c) => (
+                    {AISLES.filter((c) => c.id !== 'all').map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.label}
                       </option>
@@ -742,7 +628,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
               </div>
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="block text-xs font-medium mb-1">Price (AUD)</label>
+                  <label className="block text-xs font-medium mb-1">Price ($)</label>
                   <input
                     type="number"
                     step="0.05"
@@ -752,7 +638,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium mb-1">Unit Label</label>
+                  <label className="block text-xs font-medium mb-1">Size</label>
                   <input
                     value={customUnit}
                     onChange={(e) => setCustomUnit(e.target.value)}
@@ -760,7 +646,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium mb-1">Edible g</label>
+                  <label className="block text-xs font-medium mb-1">Weight (g)</label>
                   <input
                     type="number"
                     value={customGrams}
@@ -770,19 +656,19 @@ export const ShopView: React.FC<ShopViewProps> = ({
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium mb-1">Product Photo URL (Optional)</label>
+                <label className="block text-xs font-medium mb-1">Store Link</label>
                 <input
-                  value={customImageUrl}
-                  onChange={(e) => setCustomImageUrl(e.target.value)}
-                  placeholder="https://..."
+                  value={customUrl}
+                  onChange={(e) => setCustomUrl(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium mb-1">Store Product URL</label>
+                <label className="block text-xs font-medium mb-1">Photo Link (Optional)</label>
                 <input
-                  value={customUrl}
-                  onChange={(e) => setCustomUrl(e.target.value)}
+                  value={customImageUrl}
+                  onChange={(e) => setCustomImageUrl(e.target.value)}
+                  placeholder="https://..."
                   className="w-full px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs"
                 />
               </div>
@@ -791,13 +677,13 @@ export const ShopView: React.FC<ShopViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowCustomModal(false)}
-                className="px-4 py-2 text-xs rounded-xl border border-[var(--border-subtle)] cursor-pointer"
+                className="px-4 py-2 text-sm rounded-xl border border-[var(--border-subtle)] cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 text-xs font-bold rounded-xl bg-[var(--accent-forest)] text-white dark:text-emerald-950 cursor-pointer"
+                className="px-4 py-2 text-sm font-bold rounded-xl bg-[var(--accent-forest)] text-white dark:text-emerald-950 cursor-pointer"
               >
                 Save &amp; Add to Basket
               </button>

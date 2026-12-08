@@ -101,10 +101,13 @@ export const AustraliaMapView: React.FC<AustraliaMapViewProps> = ({
       zoom: 9,
       scrollWheelZoom: true,
     });
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
-      maxZoom: 18,
-    }).addTo(map);
+    L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+      {
+        attribution: 'Tiles &copy; Esri &mdash; OpenStreetMap contributors',
+        maxZoom: 18,
+      }
+    ).addTo(map);
     layerGroupRef.current = L.layerGroup().addTo(map);
     leafletMapRef.current = map;
 
@@ -221,15 +224,14 @@ export const AustraliaMapView: React.FC<AustraliaMapViewProps> = ({
       <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="font-display text-xl font-semibold flex items-center gap-2">
-              <Globe2 className="w-5 h-5 text-emerald-600" />
-              Australia-Wide Certified Organic Delivery Circle Map ({AUSTRALIA_DISTRIBUTORS.length}{' '}
-              Verified Distributors)
-            </h2>
-            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-              Starting deep in Melbourne SE (<strong>Lyndhurst 3975</strong>) and mapped across all
-              8 Australian states &amp; territories. Pick any Australian city to inspect overlapping
-              delivery circles.
+            <h1 className="font-display text-2xl font-bold flex items-center gap-2">
+              <Globe2 className="w-5 h-5 text-[var(--accent-forest)]" />
+              Find Certified Organic Stores Near You ({AUSTRALIA_DISTRIBUTORS.length} Verified
+              Australian Stores)
+            </h1>
+            <p className="text-sm text-[var(--text-secondary)] mt-1">
+              Choose your city or state anywhere in Australia to see every verified certified
+              organic farmgate, butcher, grocer, and nationwide delivery option reaching your door.
             </p>
           </div>
 
@@ -362,7 +364,7 @@ export const AustraliaMapView: React.FC<AustraliaMapViewProps> = ({
         <div className="xl:col-span-7 space-y-3">
           <div
             ref={mapRef}
-            className="w-full h-[540px] rounded-2xl border border-[var(--border-subtle)] shadow-sm overflow-hidden z-10"
+            className="w-full h-[540px] rounded-2xl border border-[var(--border-subtle)] overflow-hidden z-10"
           />
 
           {/* Selected Distributor Deep Card */}

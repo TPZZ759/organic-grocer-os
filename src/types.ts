@@ -83,6 +83,7 @@ export type FoodCategory =
   | 'eggs_dairy'
   | 'fresh_produce'
   | 'berries_fruit'
+  | 'bakery_grains'
   | 'pantry_seeds'
   | 'non_toxic_home';
 

@@ -1,19 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Leaf,
-  ShoppingCart,
-  Activity,
-  Truck,
-  Clock,
-  ShieldCheck,
-  Utensils,
+  Search,
+  ShoppingBag,
+  MapPin,
   Moon,
   Sun,
-  Users,
-  Download,
-  Upload,
-  RotateCcw,
-  Globe2,
+  X,
 } from 'lucide-react';
 import type {
   CartLine,
@@ -28,24 +21,22 @@ import type {
 } from './types';
 import { FULL_CATALOG } from './data/fullCatalog';
 import { DIET_PRESETS } from './data/presets';
-import { NRV_PROFILE_LIST, NRV_PROFILES } from './data/nrv';
-import { AUSTRALIA_DISTRIBUTORS } from './data/australiaDistributors';
+import { NRV_PROFILES } from './data/nrv';
+import { AU_LOCATIONS, AUSTRALIA_DISTRIBUTORS } from './data/australiaDistributors';
 import { analyzeBasket, type SafetyAlert } from './engine/nutrition';
 import { ShopView } from './components/ShopView';
-import { NutritionLab } from './components/NutritionLab';
 import { CheckoutHub } from './components/CheckoutHub';
-import { FreshnessSeasonView } from './components/FreshnessSeasonView';
-import { NonToxicHomeView } from './components/NonToxicHomeView';
 import { AustraliaMapView } from './components/AustraliaMapView';
-import { MealPlanHistoryView } from './components/MealPlanHistoryView';
+import { HealthFreshnessView } from './components/HealthFreshnessView';
+import { BasketDrawer } from './components/BasketDrawer';
 import { ProductDossierModal } from './components/ProductDossierModal';
 
-type TabId = 'shop' | 'map' | 'nutrition' | 'checkout' | 'freshness' | 'nontoxic' | 'meals';
+type PageId = 'shop' | 'map' | 'health' | 'checkout';
 
-const STORAGE_KEY = 'verdant_os_state_v2';
+const STORAGE_KEY = 'real_food_australia_state_v3';
 
 const DEFAULT_PROFILE: HouseholdProfile = {
-  profileName: 'Lyndhurst Organic OS',
+  profileName: 'Australian Household',
   peopleCount: 1,
   nrvProfileId: 'mixed_couple',
   dailyKcalTarget: 1950,
@@ -70,6 +61,7 @@ interface PersistedState {
   customItems: CatalogItem[];
   weekNumber: number;
   darkMode: boolean;
+  largeText: boolean;
   pantryState: PantryTrackerState;
   orderHistory: OrderHistoryRecord[];
 }
@@ -86,8 +78,11 @@ function loadSavedState(): Partial<PersistedState> {
 export default function App() {
   const saved = useMemo(() => loadSavedState(), []);
 
-  const [tab, setTab] = useState<TabId>('shop');
+  const [page, setPage] = useState<PageId>('shop');
   const [darkMode, setDarkMode] = useState<boolean>(saved.darkMode ?? false);
+  const [largeText, setLargeText] = useState<boolean>(saved.largeText ?? false);
+  const [basketOpen, setBasketOpen] = useState<boolean>(false);
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const [profile, setProfile] = useState<HouseholdProfile>({
     ...DEFAULT_PROFILE,
     ...(saved.profile ?? {}),
@@ -101,11 +96,15 @@ export default function App() {
   const [pantryState, setPantryState] = useState<PantryTrackerState>(saved.pantryState ?? {});
   const [orderHistory, setOrderHistory] = useState<OrderHistoryRecord[]>(saved.orderHistory ?? []);
   const [inspectItem, setInspectItem] = useState<CatalogItem | null>(null);
-  const [shopStoreFilter, setShopStoreFilter] = useState<StoreId | 'all'>('all');
+  const [shopStoreFilter, setShopStoreFilter] = useState<StoreId | 'all' | 'national'>('all');
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
   }, [darkMode]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('large-text', largeText);
+  }, [largeText]);
 
   useEffect(() => {
     const payload: PersistedState = {
@@ -115,6 +114,7 @@ export default function App() {
       customItems,
       weekNumber,
       darkMode,
+      largeText,
       pantryState,
       orderHistory,
     };
@@ -123,7 +123,17 @@ export default function App() {
     } catch {
       // ignore quota errors
     }
-  }, [profile, activePresetId, cart, customItems, weekNumber, darkMode, pantryState, orderHistory]);
+  }, [
+    profile,
+    activePresetId,
+    cart,
+    customItems,
+    weekNumber,
+    darkMode,
+    largeText,
+    pantryState,
+    orderHistory,
+  ]);
 
   const fullCatalog = useMemo(() => [...FULL_CATALOG, ...customItems], [customItems]);
 
@@ -202,15 +212,6 @@ export default function App() {
     }
   };
 
-  const handleAddBundle = (itemIds: string[]) => {
-    itemIds.forEach((id) => {
-      const item = catalogMap[id];
-      if (item && !cart.some((l) => l.itemId === id)) {
-        handleUpdateLine(id, 1, item.defaultCadenceWeeks, item.mealSlot);
-      }
-    });
-  };
-
   const handleSwapOffSeasonCapsicum = () => {
     setCart((prev) => {
       const cleaned = prev.filter((l) => !l.itemId.includes('capsicum'));
@@ -242,277 +243,200 @@ export default function App() {
     setActivePresetId('custom');
   };
 
-  const handleExportJson = () => {
-    const blob = new Blob(
-      [
-        JSON.stringify(
-          { profile, activePresetId, cart, customItems, weekNumber, pantryState, orderHistory },
-          null,
-          2
-        ),
-      ],
-      { type: 'application/json' }
-    );
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `verdant-os-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const handleImportJson = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const parsed = JSON.parse(String(reader.result));
-        if (parsed.profile) setProfile(parsed.profile);
-        if (parsed.cart) setCart(parsed.cart);
-        if (parsed.customItems) setCustomItems(parsed.customItems);
-        if (parsed.orderHistory) setOrderHistory(parsed.orderHistory);
-        if (parsed.pantryState) setPantryState(parsed.pantryState);
-      } catch {
-        alert('Invalid backup JSON file.');
-      }
-    };
-    reader.readAsText(file);
-  };
-
-  const handleReset = () => {
-    setProfile(DEFAULT_PROFILE);
-    handleSelectPreset(DIET_PRESETS[0].id);
-    setWeekNumber(1);
-    setShopStoreFilter('all');
-  };
-
-  const TABS: { id: TabId; label: string; icon: React.ReactNode; badge?: string }[] = [
-    {
-      id: 'shop',
-      label: 'One-Stop Shop',
-      icon: <ShoppingCart className="w-4 h-4" />,
-      badge: `${cart.length}`,
-    },
-    {
-      id: 'map',
-      label: 'Australia Delivery Map',
-      icon: <Globe2 className="w-4 h-4" />,
-      badge: `${AUSTRALIA_DISTRIBUTORS.length}`,
-    },
-    {
-      id: 'nutrition',
-      label: '30+ Macro & Micro Lab',
-      icon: <Activity className="w-4 h-4" />,
-      badge: `${analysis.nrvMetCount}/${analysis.nrvTotalCount}`,
-    },
-    {
-      id: 'checkout',
-      label: 'Checkout Hub',
-      icon: <Truck className="w-4 h-4" />,
-      badge: `$${Math.round(analysis.thisWeekCashflowAud)}`,
-    },
-    {
-      id: 'freshness',
-      label: 'Freshness & Seasons',
-      icon: <Clock className="w-4 h-4" />,
-      badge: `${analysis.seasonalAlignmentPct}%`,
-    },
-    {
-      id: 'nontoxic',
-      label: 'Non-Toxic Home',
-      icon: <ShieldCheck className="w-4 h-4" />,
-      badge: '12',
-    },
-    {
-      id: 'meals',
-      label: 'Meal Plan & Pantry',
-      icon: <Utensils className="w-4 h-4" />,
-    },
-  ];
+  const currentLocId =
+    AU_LOCATIONS.find((l) => l.suburb === profile.suburb && l.postcode === profile.postcode)?.id ??
+    'lyndhurst';
 
   return (
     <div className="min-h-screen flex flex-col">
-      {/* Top Header */}
-      <header className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] sticky top-0 z-30">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 space-y-3">
-          {/* Row 1: Brand + Global Controls */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[var(--accent-forest)] text-white dark:text-emerald-950 flex items-center justify-center shadow-xs">
-                <Leaf className="w-5 h-5" />
+      {/* Calm, Real-Supermarket Sticky Top Header */}
+      <header className="sticky top-0 z-30 bg-[var(--bg-surface)] border-b border-[var(--border-subtle)]">
+        {/* Top Row: Brand + Big Unmistakable Search + Location + Accessibility + Basket */}
+        <div className="max-w-[1380px] mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+          {/* Brand */}
+          <button
+            onClick={() => {
+              setPage('shop');
+              setSearchQuery('');
+            }}
+            className="flex items-center gap-3 text-left cursor-pointer shrink-0"
+          >
+            <div className="w-10 h-10 rounded-xl bg-[var(--accent-forest)] text-white dark:text-emerald-950 flex items-center justify-center">
+              <Leaf className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="font-display text-xl font-bold tracking-tight leading-none">
+                Real Food Australia
               </div>
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h1 className="font-display text-lg font-bold tracking-tight">VerdantOS</h1>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600/15 text-emerald-700 dark:text-emerald-300">
-                    All-Australia Organic · Zero Pesticides/GMOs · Non-Toxic Home
-                  </span>
-                </div>
-                <p className="text-[11px] text-[var(--text-secondary)]">
-                  One-Stop Certified Organic Food, {AUSTRALIA_DISTRIBUTORS.length} AU Delivery
-                  Circles, NHMRC Micronutrients &amp; Audited Non-Toxic Living
-                </p>
+              <div className="text-xs text-[var(--text-secondary)] mt-0.5">
+                Certified Organic &amp; Non-Toxic · Zero Ads
               </div>
             </div>
+          </button>
 
-            {/* Household Multi-Profile Strip */}
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
-                <Users className="w-3.5 h-3.5 text-emerald-600" />
-                <select
-                  value={profile.peopleCount}
-                  onChange={(e) =>
-                    setProfile((p) => ({ ...p, peopleCount: Number(e.target.value) }))
-                  }
-                  className="bg-transparent font-semibold focus:outline-none cursor-pointer"
-                  aria-label="Household people count"
-                >
-                  {[1, 2, 3, 4, 5, 6].map((n) => (
-                    <option key={n} value={n} className="text-black">
-                      {n} {n === 1 ? 'Person' : 'People'}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <select
-                value={profile.nrvProfileId}
-                onChange={(e) => {
-                  const id = e.target.value as NrvProfileId;
-                  setProfile((p) => ({
-                    ...p,
-                    nrvProfileId: id,
-                    dailyKcalTarget: NRV_PROFILES[id].defaultKcal,
-                  }));
-                }}
-                className="px-2.5 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] font-medium cursor-pointer"
-                aria-label="NHMRC NRV profile"
+          {/* Center Search Bar */}
+          <div className="relative flex-1 min-w-[240px] max-w-xl">
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)]" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                if (page !== 'shop') setPage('shop');
+              }}
+              placeholder="Search organic eggs, chicken, sourdough, fruit, soapberries..."
+              className="w-full pl-10 pr-9 py-2.5 text-sm rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-forest)]/40"
+              aria-label="Search products"
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                aria-label="Clear search"
               >
-                {NRV_PROFILE_LIST.map((n) => (
-                  <option key={n.id} value={n.id} className="text-black">
-                    NRV: {n.shortLabel}
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          {/* Right Shopper Controls */}
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Location Picker */}
+            <div className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm">
+              <MapPin className="w-4 h-4 text-[var(--accent-forest)] shrink-0" />
+              <select
+                value={currentLocId}
+                onChange={(e) => {
+                  const loc = AU_LOCATIONS.find((l) => l.id === e.target.value);
+                  if (loc) {
+                    setProfile((p) => ({
+                      ...p,
+                      suburb: loc.suburb,
+                      postcode: loc.postcode,
+                      userLat: loc.lat,
+                      userLng: loc.lng,
+                    }));
+                  }
+                }}
+                className="bg-transparent font-medium text-sm focus:outline-none cursor-pointer max-w-[155px]"
+                aria-label="Choose your Australian area"
+              >
+                {AU_LOCATIONS.map((loc) => (
+                  <option key={loc.id} value={loc.id} className="text-black">
+                    {loc.suburb}, {loc.state}
                   </option>
                 ))}
               </select>
-
-              <select
-                value={profile.season}
-                onChange={(e) => setProfile((p) => ({ ...p, season: e.target.value as Season }))}
-                className="px-2.5 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] font-medium capitalize cursor-pointer"
-                aria-label="Australian season"
-              >
-                <option value="summer" className="text-black">AU Summer</option>
-                <option value="autumn" className="text-black">AU Autumn</option>
-                <option value="winter" className="text-black">AU Winter</option>
-                <option value="spring" className="text-black">AU Spring</option>
-              </select>
-
-              <button
-                onClick={handleExportJson}
-                className="p-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] hover:border-emerald-600 cursor-pointer"
-                title="Export backup JSON"
-              >
-                <Download className="w-3.5 h-3.5" />
-              </button>
-
-              <label
-                className="p-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] hover:border-emerald-600 cursor-pointer"
-                title="Import backup JSON"
-              >
-                <Upload className="w-3.5 h-3.5" />
-                <input type="file" accept=".json" onChange={handleImportJson} className="hidden" />
-              </label>
-
-              <button
-                onClick={handleReset}
-                className="p-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] hover:border-amber-500 cursor-pointer"
-                title="Reset to default Tier 2 Optimal"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-              </button>
-
-              <button
-                onClick={() => setDarkMode((d) => !d)}
-                className="p-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] hover:border-emerald-600 cursor-pointer"
-                title="Toggle dark/light theme"
-              >
-                {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
-              </button>
             </div>
-          </div>
 
-          {/* Row 2: 1-Click Blueprint Preset Strip */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-            <span className="text-[11px] font-semibold text-[var(--text-secondary)] shrink-0 mr-1">
-              Blueprints:
-            </span>
-            {DIET_PRESETS.map((p) => {
-              const active = activePresetId === p.id;
-              return (
-                <button
-                  key={p.id}
-                  onClick={() => handleSelectPreset(p.id)}
-                  title={p.tagline}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 transition border cursor-pointer ${
-                    active
-                      ? 'bg-[var(--accent-forest)] text-white dark:text-emerald-950 border-transparent shadow-xs'
-                      : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-emerald-600/40'
-                  }`}
-                >
-                  {p.shortLabel}{' '}
-                  <span className="font-mono-num opacity-80 ml-1">~${p.approxWeeklyAud}</span>
-                </button>
-              );
-            })}
-          </div>
+            {/* Large Text Accessibility Toggle (for effortless reading at any age) */}
+            <button
+              onClick={() => setLargeText((v) => !v)}
+              className={`px-3 py-2 rounded-full border text-sm font-bold transition cursor-pointer ${
+                largeText
+                  ? 'border-[var(--accent-forest)] bg-[var(--accent-mint)] text-[var(--accent-forest)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+              title="Switch between standard and larger easy-to-read text"
+              aria-label="Toggle larger text"
+            >
+              A+
+            </button>
 
-          {/* Row 3: Primary Navigation Tabs */}
-          <nav className="flex items-center gap-1 overflow-x-auto">
-            {TABS.map((t) => {
-              const active = tab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  onClick={() => setTab(t.id)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold shrink-0 inline-flex items-center gap-2 transition cursor-pointer ${
-                    active
-                      ? 'bg-emerald-600/15 text-emerald-800 dark:text-emerald-300'
-                      : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {t.icon}
-                  {t.label}
-                  {t.badge && (
-                    <span className="font-mono-num text-[10px] px-1.5 py-0.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
-                      {t.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+            {/* Light / Dark Toggle */}
+            <button
+              onClick={() => setDarkMode((d) => !d)}
+              className="p-2.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] hover:border-[var(--accent-forest)] cursor-pointer"
+              title="Switch light or dark appearance"
+              aria-label="Toggle light or dark mode"
+            >
+              {darkMode ? (
+                <Sun className="w-4 h-4 text-amber-400" />
+              ) : (
+                <Moon className="w-4 h-4" />
+              )}
+            </button>
+
+            {/* Primary Basket Button */}
+            <button
+              onClick={() => setBasketOpen(true)}
+              className="px-4 py-2.5 rounded-full bg-[var(--accent-forest)] text-white dark:text-emerald-950 text-sm font-bold hover:opacity-90 transition inline-flex items-center gap-2 cursor-pointer"
+            >
+              <ShoppingBag className="w-4 h-4" />
+              <span>Basket</span>
+              <span className="font-mono-num">
+                ({cart.length}) · ${Math.round(analysis.weeklyAmortizedTotalAud)}/wk
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* Clean 4-Section Plain-English Navigation Bar */}
+        <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70">
+          <nav className="max-w-[1380px] mx-auto px-4 sm:px-6 flex items-center justify-between gap-4 overflow-x-auto">
+            <div className="flex items-center gap-1 py-1.5">
+              {(
+                [
+                  { id: 'shop', label: 'Shop Groceries & Home' },
+                  {
+                    id: 'map',
+                    label: `Local Stores Map (${AUSTRALIA_DISTRIBUTORS.length})`,
+                  },
+                  { id: 'health', label: 'Nutrition & Freshness' },
+                  {
+                    id: 'checkout',
+                    label: `Checkout ($${Math.round(analysis.thisWeekCashflowAud)})`,
+                  },
+                ] as { id: PageId; label: string }[]
+              ).map((item) => {
+                const active = page === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => setPage(item.id)}
+                    className={`px-4 py-2 rounded-lg text-sm font-semibold shrink-0 transition cursor-pointer ${
+                      active
+                        ? 'bg-[var(--bg-surface)] text-[var(--accent-forest)] shadow-xs border border-[var(--border-subtle)]'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="hidden md:flex items-center gap-4 text-xs text-[var(--text-secondary)] shrink-0">
+              <span>100% Ad-Free</span>
+              <span>·</span>
+              <span>Certified Organic &amp; Biodynamic</span>
+              <span>·</span>
+              <span>Direct Store Checkout</span>
+            </div>
           </nav>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6">
-        {tab === 'shop' && (
+      <main className="flex-1 max-w-[1380px] w-full mx-auto px-4 sm:px-6 py-7">
+        {page === 'shop' && (
           <ShopView
             catalog={fullCatalog}
             cart={cart}
-            analysis={analysis}
+            presets={DIET_PRESETS}
+            activePresetId={activePresetId}
             profile={profile}
+            searchQuery={searchQuery}
             initialStoreFilter={shopStoreFilter}
+            onSelectPreset={handleSelectPreset}
             onUpdateLine={handleUpdateLine}
             onAddCustomItem={(item) => setCustomItems((prev) => [...prev, item])}
             onInspectItem={setInspectItem}
-            onGoToCheckout={() => setTab('checkout')}
-            onGoToNutrition={() => setTab('nutrition')}
+            onClearSearch={() => setSearchQuery('')}
           />
         )}
 
-        {tab === 'map' && (
+        {page === 'map' && (
           <AustraliaMapView
             profile={profile}
             onSelectLocation={(loc) =>
@@ -526,21 +450,49 @@ export default function App() {
             }
             onJumpToStoreInShop={(storeId) => {
               setShopStoreFilter(storeId as StoreId);
-              setTab('shop');
+              setPage('shop');
             }}
           />
         )}
 
-        {tab === 'nutrition' && (
-          <NutritionLab
+        {page === 'health' && (
+          <HealthFreshnessView
             analysis={analysis}
             profile={profile}
+            cart={cart}
+            catalogMap={catalogMap}
+            pantryState={pantryState}
+            orderHistory={orderHistory}
+            onChangeNrvProfile={(id: NrvProfileId) =>
+              setProfile((p) => ({
+                ...p,
+                nrvProfileId: id,
+                dailyKcalTarget: NRV_PROFILES[id].defaultKcal,
+              }))
+            }
+            onChangeSeason={(s: Season) => setProfile((p) => ({ ...p, season: s }))}
+            onChangeDeliveryDay={(dayIdx: number) =>
+              setProfile((p) => ({ ...p, primaryDeliveryDay: dayIdx }))
+            }
             onExecuteFix={handleExecuteFix}
             onQuickAdd={(itemId, qty, cadence) => handleUpdateLine(itemId, qty, cadence)}
+            onSwapOffSeasonCapsicum={handleSwapOffSeasonCapsicum}
+            onSwapFreshStrawberriesToFrozen={handleSwapFreshStrawberries}
+            onUpdatePantryStock={(itemId, stockPct) =>
+              setPantryState((prev) => ({
+                ...prev,
+                [itemId]: {
+                  stockPct,
+                  lastRestockedIso:
+                    prev[itemId]?.lastRestockedIso ?? new Date().toISOString().slice(0, 10),
+                },
+              }))
+            }
+            onClearHistory={() => setOrderHistory([])}
           />
         )}
 
-        {tab === 'checkout' && (
+        {page === 'checkout' && (
           <CheckoutHub
             analysis={analysis}
             profile={profile}
@@ -567,57 +519,42 @@ export default function App() {
             onToggleBaxterPickup={() =>
               setProfile((p) => ({ ...p, useBaxterPickup: !p.useBaxterPickup }))
             }
-          />
-        )}
-
-        {tab === 'freshness' && (
-          <FreshnessSeasonView
-            analysis={analysis}
-            profile={profile}
-            onChangeSeason={(s) => setProfile((p) => ({ ...p, season: s }))}
-            onChangeDeliveryDay={(dayIdx) =>
-              setProfile((p) => ({ ...p, primaryDeliveryDay: dayIdx }))
-            }
-            onSwapOffSeasonCapsicum={handleSwapOffSeasonCapsicum}
-            onSwapFreshStrawberriesToFrozen={handleSwapFreshStrawberries}
-          />
-        )}
-
-        {tab === 'nontoxic' && (
-          <NonToxicHomeView
-            catalog={fullCatalog}
-            cart={cart}
-            analysis={analysis}
-            onUpdateLine={handleUpdateLine}
-            onAddBundle={handleAddBundle}
-            onInspectItem={setInspectItem}
-          />
-        )}
-
-        {tab === 'meals' && (
-          <MealPlanHistoryView
-            catalogMap={catalogMap}
-            cart={cart}
-            analysis={analysis}
-            profile={profile}
-            pantryState={pantryState}
-            orderHistory={orderHistory}
-            onUpdatePantryStock={(itemId, stockPct) =>
-              setPantryState((prev) => ({
-                ...prev,
-                [itemId]: {
-                  stockPct,
-                  lastRestockedIso:
-                    prev[itemId]?.lastRestockedIso ?? new Date().toISOString().slice(0, 10),
-                },
-              }))
-            }
-            onClearHistory={() => setOrderHistory([])}
+            onBackToShop={() => setPage('shop')}
           />
         )}
       </main>
 
-      {/* Deep Product Research Dossier Modal */}
+      {/* Calm Public-Mission Footer */}
+      <footer className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] mt-12">
+        <div className="max-w-[1380px] mx-auto px-4 sm:px-6 py-6 flex flex-wrap items-center justify-between gap-4 text-xs text-[var(--text-secondary)]">
+          <div>
+            <strong className="text-[var(--text-primary)]">Real Food Australia (RFA)</strong> —
+            Independent, 100% ad-free directory of certified organic food and audited non-toxic home
+            essentials for every Australian.
+          </div>
+          <div>
+            Zero sponsorships · Zero farmed salmon · Every checkout goes straight to the store.
+          </div>
+        </div>
+      </footer>
+
+      {/* Slide-Over Basket Drawer */}
+      <BasketDrawer
+        open={basketOpen}
+        onClose={() => setBasketOpen(false)}
+        analysis={analysis}
+        profile={profile}
+        onChangePeopleCount={(count) => setProfile((p) => ({ ...p, peopleCount: count }))}
+        onUpdateLine={handleUpdateLine}
+        onClearBasket={() => {
+          setCart([]);
+          setActivePresetId('custom');
+        }}
+        onGoToCheckout={() => setPage('checkout')}
+        onGoToHealth={() => setPage('health')}
+      />
+
+      {/* Product Information & Safety Sheet */}
       <ProductDossierModal
         item={inspectItem}
         onClose={() => setInspectItem(null)}
