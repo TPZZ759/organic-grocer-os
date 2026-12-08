@@ -133,6 +133,8 @@ export interface ProductResearchDossier {
   certificationDetails: string;
   fullIngredients: string;
   toxinsConfirmedAbsent: string[];
+  whyOrganicOrPurityRisk?: string;
+  prepAndUseTip?: string;
   auditNote?: string;
 }
 
@@ -151,6 +153,7 @@ export interface CatalogItem {
   research?: ProductResearchDossier;
   productUrl: string;
   shopifyVariantId?: string;
+  ceresSlug?: string;
   zupplyOrderHint?: string;
   mealSlot: MealSlot;
   isFish?: boolean;

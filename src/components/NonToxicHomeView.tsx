@@ -48,10 +48,10 @@ export const NonToxicHomeView: React.FC<NonToxicHomeViewProps> = ({
               Non-Toxic Home, Personal Care &amp; Kitchen Purity (12 Audited Champions)
             </h2>
             <p className="text-xs text-emerald-100/90 leading-relaxed">
-              Every product below passed a strict ingredient-by-ingredient Australian audit (stocked
-              at Biome, Wholesome Market, Australian Organic Products Keysborough &amp; CERES). Click{' '}
-              <strong>Research Dossier</strong> on any card to inspect the full ingredient list and
-              confirmed absent toxins.
+              Every product below passed a strict ingredient-by-ingredient Australian audit (10/12
+              items support <strong>1-Click Pre-Filled Shopify Cart</strong> at Australian Organic
+              Products Keysborough &amp; Biome Eco Stores). Click <strong>Research Dossier</strong>{' '}
+              on any card to inspect the full INCI breakdown, toxin-risk science, and usage tips.
             </p>
           </div>
 
@@ -143,6 +143,11 @@ export const NonToxicHomeView: React.FC<NonToxicHomeViewProps> = ({
                   >
                     {store.shortName}
                   </span>
+                  {item.shopifyVariantId && (
+                    <span className="absolute bottom-2 left-2 px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[9px] font-bold shadow-xs">
+                      ⚡ 1-Click Cart
+                    </span>
+                  )}
                   <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-md text-[10px] font-mono-num font-bold bg-black/75 text-white">
                     ~${(item.priceAud / item.defaultCadenceWeeks).toFixed(2)}/wk
                   </span>
@@ -181,7 +186,7 @@ export const NonToxicHomeView: React.FC<NonToxicHomeViewProps> = ({
                   )}
 
                   <p className="text-xs text-[var(--text-secondary)] leading-relaxed line-clamp-2">
-                    {item.sourcingNote}
+                    {item.research?.whyOrganicOrPurityRisk ?? item.sourcingNote}
                   </p>
                 </div>
               </div>

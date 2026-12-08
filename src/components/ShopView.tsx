@@ -275,7 +275,9 @@ export const ShopView: React.FC<ShopViewProps> = ({
                         alt={item.name}
                         loading="lazy"
                         onError={() => setBrokenImages((b) => ({ ...b, [item.id]: true }))}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        className={`w-full h-full group-hover:scale-105 transition-transform duration-300 ${
+                          item.isNonFood ? 'object-contain p-2.5' : 'object-cover'
+                        }`}
                       />
                     ) : (
                       <div className="flex flex-col items-center justify-center text-emerald-800/40 p-4">
@@ -369,8 +371,13 @@ export const ShopView: React.FC<ShopViewProps> = ({
                         </span>
                       )}
                       {item.shopifyVariantId && (
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-600/15 text-emerald-800 dark:text-emerald-300">
-                          1-Click Cart
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-600 text-white">
+                          ⚡ 1-Click Cart
+                        </span>
+                      )}
+                      {item.ceresSlug && (
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-900 dark:text-amber-300">
+                          ⚡ CERES Auto-Fill
                         </span>
                       )}
                       {item.certBadges.slice(0, 3).map((b) => (
@@ -388,7 +395,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
                     </div>
 
                     <p className="text-xs text-[var(--text-secondary)] leading-relaxed line-clamp-2">
-                      {item.sourcingNote}
+                      {item.research?.whyOrganicOrPurityRisk ?? item.sourcingNote}
                     </p>
                     {item.bulkDiscount && (
                       <div className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">

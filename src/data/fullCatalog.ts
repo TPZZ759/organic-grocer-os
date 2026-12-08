@@ -21,7 +21,11 @@ export const FULL_CATALOG: CatalogItem[] = [
       ...(media
         ? {
             imageUrl: media.imageUrl ?? item.imageUrl,
+            productUrl: media.productUrl ?? item.productUrl,
+            priceAud: media.priceAud ?? item.priceAud,
+            priceBasis: media.priceBasis ?? item.priceBasis,
             shopifyVariantId: media.shopifyVariantId ?? item.shopifyVariantId,
+            ceresSlug: media.ceresSlug ?? item.ceresSlug,
             research: media.research,
           }
         : {}),

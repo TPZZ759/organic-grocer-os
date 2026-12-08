@@ -9,9 +9,13 @@ import {
   CheckCircle2,
   FileCheck2,
   Plus,
+  AlertTriangle,
+  ChefHat,
+  Zap,
 } from 'lucide-react';
 import type { CatalogItem } from '../types';
 import { STORES } from '../data/stores';
+import { buildSingleShopifyBuyUrl } from '../engine/dispatch';
 
 interface ProductDossierModalProps {
   item: CatalogItem | null;
@@ -27,6 +31,7 @@ export const ProductDossierModal: React.FC<ProductDossierModalProps> = ({
   if (!item) return null;
   const store = STORES[item.storeId];
   const n = item.nutrientsPer100g;
+  const directShopifyUrl = buildSingleShopifyBuyUrl(item, 1);
 
   return (
     <div
@@ -52,7 +57,9 @@ export const ProductDossierModal: React.FC<ProductDossierModalProps> = ({
               <img
                 src={item.imageUrl}
                 alt={item.name}
-                className="w-full h-full object-cover"
+                className={`w-full h-full ${
+                  item.isNonFood ? 'object-contain p-2' : 'object-cover'
+                }`}
               />
             ) : (
               <div className="flex flex-col items-center justify-center text-[var(--text-secondary)] p-4 text-center">
@@ -65,7 +72,7 @@ export const ProductDossierModal: React.FC<ProductDossierModalProps> = ({
           </div>
 
           <div className="space-y-2 pr-6">
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5 flex-wrap">
               <span
                 className="px-2 py-0.5 rounded text-[10px] font-bold text-white"
                 style={{ backgroundColor: store.accentColor }}
@@ -73,8 +80,13 @@ export const ProductDossierModal: React.FC<ProductDossierModalProps> = ({
                 {store.name}
               </span>
               {item.shopifyVariantId && (
-                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-600/15 text-emerald-700 dark:text-emerald-300">
-                  1-Click Shopify Cart Ready
+                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-600 text-white inline-flex items-center gap-1">
+                  <Zap className="w-2.5 h-2.5" /> 1-Click Direct Shopify Cart
+                </span>
+              )}
+              {item.ceresSlug && (
+                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500 text-black inline-flex items-center gap-1">
+                  <Zap className="w-2.5 h-2.5" /> CERES Auto-Fill Ready
                 </span>
               )}
             </div>
@@ -82,7 +94,7 @@ export const ProductDossierModal: React.FC<ProductDossierModalProps> = ({
             <div className="flex items-baseline gap-2 font-mono-num">
               <span className="text-2xl font-bold">${item.priceAud.toFixed(2)}</span>
               <span className="text-xs text-[var(--text-secondary)]">
-                AUD · {item.unitLabel}
+                AUD · {item.unitLabel} ({item.priceBasis === 'live' ? 'Verified Live Price' : 'Est.'})
               </span>
             </div>
             <div className="flex flex-wrap gap-1">
@@ -99,7 +111,19 @@ export const ProductDossierModal: React.FC<ProductDossierModalProps> = ({
         </div>
 
         {/* Deep Research Dossier Body */}
-        <div className="p-6 space-y-5 text-xs">
+        <div className="p-6 space-y-4 text-xs">
+          {/* Why Buy Organic / Toxin Risk Audit */}
+          {item.research?.whyOrganicOrPurityRisk && (
+            <div className="rounded-xl bg-amber-500/10 border border-amber-500/35 p-3.5 space-y-1">
+              <div className="text-[10px] uppercase tracking-wider font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5" /> Why Organic / Toxin-Risk Research
+              </div>
+              <p className="text-xs text-[var(--text-primary)] leading-relaxed font-medium">
+                {item.research.whyOrganicOrPurityRisk}
+              </p>
+            </div>
+          )}
+
           {/* Farm Origin & Certification */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-3.5 space-y-1">
@@ -151,8 +175,19 @@ export const ProductDossierModal: React.FC<ProductDossierModalProps> = ({
             </div>
           )}
 
-          {/* Audit Note & Freshness Science */}
+          {/* Prep & Storage Science */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {item.research?.prepAndUseTip && (
+              <div className="rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-3.5 space-y-1">
+                <div className="text-[10px] uppercase tracking-wider font-bold text-sky-700 dark:text-sky-400 flex items-center gap-1">
+                  <ChefHat className="w-3.5 h-3.5" /> How to Prep, Cook &amp; Use
+                </div>
+                <p className="text-xs text-[var(--text-primary)] leading-relaxed">
+                  {item.research.prepAndUseTip}
+                </p>
+              </div>
+            )}
+
             {item.freshnessTip && (
               <div className="rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-3.5 space-y-1">
                 <div className="text-[10px] uppercase tracking-wider font-bold text-amber-700 dark:text-amber-400 flex items-center gap-1">
@@ -167,18 +202,18 @@ export const ProductDossierModal: React.FC<ProductDossierModalProps> = ({
                 </p>
               </div>
             )}
-
-            {item.research?.auditNote && (
-              <div className="rounded-xl bg-emerald-600/5 border border-emerald-600/25 p-3.5 space-y-1">
-                <div className="text-[10px] uppercase tracking-wider font-bold text-emerald-700 dark:text-emerald-400">
-                  Biochemical / Value Research Note
-                </div>
-                <p className="text-xs text-[var(--text-primary)] leading-relaxed">
-                  {item.research.auditNote}
-                </p>
-              </div>
-            )}
           </div>
+
+          {item.research?.auditNote && (
+            <div className="rounded-xl bg-emerald-600/5 border border-emerald-600/25 p-3.5 space-y-1">
+              <div className="text-[10px] uppercase tracking-wider font-bold text-emerald-700 dark:text-emerald-400">
+                Biochemical / Value Audit Note
+              </div>
+              <p className="text-xs text-[var(--text-primary)] leading-relaxed">
+                {item.research.auditNote}
+              </p>
+            </div>
+          )}
 
           {/* Per-100g Nutritional Snapshot (Food items only) */}
           {!item.isNonFood && n.kcal > 0 && (
@@ -216,15 +251,27 @@ export const ProductDossierModal: React.FC<ProductDossierModalProps> = ({
           )}
 
           {/* Footer Actions */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--border-subtle)]">
-            <a
-              href={item.productUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="px-4 py-2 rounded-xl border border-[var(--border-subtle)] text-xs font-semibold hover:border-emerald-600 inline-flex items-center gap-1.5"
-            >
-              Open Official Store Page <ExternalLink className="w-3.5 h-3.5" />
-            </a>
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-[var(--border-subtle)]">
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={item.productUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="px-3.5 py-2 rounded-xl border border-[var(--border-subtle)] text-xs font-semibold hover:border-emerald-600 inline-flex items-center gap-1.5"
+              >
+                Official Store Page <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+              {directShopifyUrl && (
+                <a
+                  href={directShopifyUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-3.5 py-2 rounded-xl border border-emerald-600/40 bg-emerald-600/10 text-emerald-800 dark:text-emerald-300 text-xs font-bold hover:bg-emerald-600/20 inline-flex items-center gap-1.5"
+                >
+                  <Zap className="w-3.5 h-3.5" /> Direct 1-Item Checkout →
+                </a>
+              )}
+            </div>
             <button
               onClick={() => {
                 onAddToBasket(item);
