@@ -6,18 +6,53 @@ export type StoreId =
   | 'holy'
   | 'wholesome'
   | 'greensoul'
+  | 'biome'
   | 'specialty';
 
 export type StorePlatform =
   | 'shopify'
   | 'ceres'
   | 'zupply'
+  | 'woocommerce'
   | 'custom'
   | 'pickup';
 
 export type Season = 'summer' | 'autumn' | 'winter' | 'spring';
 
-export type StorageLocation = 'fridge' | 'freezer' | 'counter' | 'pantry' | 'home_gear';
+export type StorageLocation = 'fridge' | 'freezer' | 'counter' | 'pantry' | 'home_care';
+
+export type AuState = 'VIC' | 'NSW' | 'ACT' | 'QLD' | 'WA' | 'SA' | 'TAS' | 'NT' | 'NATIONAL';
+
+export type DistributorCategory =
+  | 'produce'
+  | 'meat'
+  | 'seafood'
+  | 'dairy_eggs'
+  | 'pantry'
+  | 'non_toxic_home';
+
+export interface AustraliaDistributor {
+  id: string;
+  name: string;
+  state: AuState;
+  hqCity: string;
+  hqLat: number;
+  hqLng: number;
+  deliveryRadiusKm: number;
+  deliveryZones: string;
+  categories: DistributorCategory[];
+  certifications: string[];
+  isNotForProfit: boolean;
+  deliveryDays: string;
+  cutoff: string;
+  minOrderAud: number | null;
+  deliveryFeeAud: number | null;
+  freeDeliveryOverAud: number | null;
+  url: string;
+  platform: string;
+  highlights: string;
+  linkedStoreId?: StoreId;
+}
 
 export interface StoreMetadata {
   id: StoreId;
@@ -30,7 +65,7 @@ export interface StoreMetadata {
   isNotForProfit?: boolean;
   deliversTo3975: boolean;
   deliveryDays: string;
-  deliveryDayIndices: number[]; // 0=Sun..6=Sat
+  deliveryDayIndices: number[];
   cutoffRule: string;
   minOrderAud: number;
   deliveryFeeAud: number;
@@ -49,8 +84,7 @@ export type FoodCategory =
   | 'fresh_produce'
   | 'berries_fruit'
   | 'pantry_seeds'
-  | 'non_toxic_home'
-  | 'emf_circadian';
+  | 'non_toxic_home';
 
 export type MealSlot = 'lunch' | 'dinner' | 'both' | 'pantry' | 'non_food';
 
@@ -94,6 +128,14 @@ export interface NutrientVector {
   iodine: number;
 }
 
+export interface ProductResearchDossier {
+  farmOrBrandOrigin: string;
+  certificationDetails: string;
+  fullIngredients: string;
+  toxinsConfirmedAbsent: string[];
+  auditNote?: string;
+}
+
 export interface CatalogItem {
   id: string;
   name: string;
@@ -103,8 +145,10 @@ export interface CatalogItem {
   edibleGramsPerUnit: number;
   priceAud: number;
   priceBasis: 'live' | 'est';
+  imageUrl?: string;
   certBadges: string[];
   sourcingNote: string;
+  research?: ProductResearchDossier;
   productUrl: string;
   shopifyVariantId?: string;
   zupplyOrderHint?: string;
@@ -114,11 +158,11 @@ export interface CatalogItem {
   isFarmedSeafood?: boolean;
   isNonFood?: boolean;
   defaultCadenceWeeks: number;
-  shelfLifeDays?: number; // Fresh days after delivery before quality drops
-  freezerDays?: number; // Days if frozen on arrival
+  shelfLifeDays?: number;
+  freezerDays?: number;
   storage?: StorageLocation;
   freshnessTip?: string;
-  peakSeasons?: Season[]; // Melbourne Southern Hemisphere peak seasons
+  peakSeasons?: Season[];
   bulkDiscount?: {
     minQty: number;
     discountedUnitPriceAud: number;
@@ -151,8 +195,10 @@ export interface HouseholdProfile {
   mealsPerDay: 2 | 3;
   postcode: string;
   suburb: string;
+  userLat: number;
+  userLng: number;
   season: Season;
-  primaryDeliveryDay: number; // 1=Mon, 3=Wed, 4=Thu, 5=Fri, 6=Sat
+  primaryDeliveryDay: number;
   enforceNoFishLunch: boolean;
   enforceStrictOrganic: boolean;
   enforceZeroFarmedSalmon: boolean;
@@ -200,14 +246,4 @@ export interface NutrientSpec {
   targetType: 'RDI' | 'AI' | 'SDT';
   ul: number | null;
   ulNote?: string;
-}
-
-export interface EmfChecklistItem {
-  id: string;
-  title: string;
-  zone: 'sleep' | 'workstation' | 'home_network' | 'circadian';
-  impact: 'Critical (90%+ RF Cut)' | 'High' | 'Medium';
-  costLabel: string;
-  description: string;
-  linkedItemId?: string;
 }

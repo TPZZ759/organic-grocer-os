@@ -13,6 +13,7 @@ import {
   Download,
   Upload,
   RotateCcw,
+  Globe2,
 } from 'lucide-react';
 import type {
   CartLine,
@@ -23,32 +24,38 @@ import type {
   OrderHistoryRecord,
   PantryTrackerState,
   Season,
+  StoreId,
 } from './types';
 import { FULL_CATALOG } from './data/fullCatalog';
 import { DIET_PRESETS } from './data/presets';
 import { NRV_PROFILE_LIST, NRV_PROFILES } from './data/nrv';
+import { AUSTRALIA_DISTRIBUTORS } from './data/australiaDistributors';
 import { analyzeBasket, type SafetyAlert } from './engine/nutrition';
 import { ShopView } from './components/ShopView';
 import { NutritionLab } from './components/NutritionLab';
 import { CheckoutHub } from './components/CheckoutHub';
 import { FreshnessSeasonView } from './components/FreshnessSeasonView';
-import { NonToxicEmfView } from './components/NonToxicEmfView';
+import { NonToxicHomeView } from './components/NonToxicHomeView';
+import { AustraliaMapView } from './components/AustraliaMapView';
 import { MealPlanHistoryView } from './components/MealPlanHistoryView';
+import { ProductDossierModal } from './components/ProductDossierModal';
 
-type TabId = 'shop' | 'nutrition' | 'checkout' | 'freshness' | 'nontoxic' | 'meals';
+type TabId = 'shop' | 'map' | 'nutrition' | 'checkout' | 'freshness' | 'nontoxic' | 'meals';
 
-const STORAGE_KEY = 'verdant_os_state_v1';
+const STORAGE_KEY = 'verdant_os_state_v2';
 
 const DEFAULT_PROFILE: HouseholdProfile = {
-  profileName: 'Lyndhurst Ancestral OS',
+  profileName: 'Lyndhurst Organic OS',
   peopleCount: 1,
   nrvProfileId: 'mixed_couple',
   dailyKcalTarget: 1950,
   mealsPerDay: 2,
   postcode: '3975',
   suburb: 'Lyndhurst',
+  userLat: -38.075,
+  userLng: 145.249,
   season: 'summer',
-  primaryDeliveryDay: 4, // Thursday
+  primaryDeliveryDay: 4,
   enforceNoFishLunch: true,
   enforceStrictOrganic: true,
   enforceZeroFarmedSalmon: true,
@@ -63,7 +70,6 @@ interface PersistedState {
   customItems: CatalogItem[];
   weekNumber: number;
   darkMode: boolean;
-  emfChecklistDone: Record<string, boolean>;
   pantryState: PantryTrackerState;
   orderHistory: OrderHistoryRecord[];
 }
@@ -92,11 +98,10 @@ export default function App() {
   const [cart, setCart] = useState<CartLine[]>(saved.cart ?? DIET_PRESETS[0].lines);
   const [customItems, setCustomItems] = useState<CatalogItem[]>(saved.customItems ?? []);
   const [weekNumber, setWeekNumber] = useState<number>(saved.weekNumber ?? 1);
-  const [emfChecklistDone, setEmfChecklistDone] = useState<Record<string, boolean>>(
-    saved.emfChecklistDone ?? { chk_airplane: true }
-  );
   const [pantryState, setPantryState] = useState<PantryTrackerState>(saved.pantryState ?? {});
   const [orderHistory, setOrderHistory] = useState<OrderHistoryRecord[]>(saved.orderHistory ?? []);
+  const [inspectItem, setInspectItem] = useState<CatalogItem | null>(null);
+  const [shopStoreFilter, setShopStoreFilter] = useState<StoreId | 'all'>('all');
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
@@ -110,7 +115,6 @@ export default function App() {
       customItems,
       weekNumber,
       darkMode,
-      emfChecklistDone,
       pantryState,
       orderHistory,
     };
@@ -119,17 +123,7 @@ export default function App() {
     } catch {
       // ignore quota errors
     }
-  }, [
-    profile,
-    activePresetId,
-    cart,
-    customItems,
-    weekNumber,
-    darkMode,
-    emfChecklistDone,
-    pantryState,
-    orderHistory,
-  ]);
+  }, [profile, activePresetId, cart, customItems, weekNumber, darkMode, pantryState, orderHistory]);
 
   const fullCatalog = useMemo(() => [...FULL_CATALOG, ...customItems], [customItems]);
 
@@ -198,7 +192,8 @@ export default function App() {
       handleUpdateLine(fix.targetItemId, 0);
     } else if (fix.type === 'move_to_dinner') {
       const existing = cart.find((l) => l.itemId === fix.targetItemId);
-      if (existing) handleUpdateLine(fix.targetItemId, existing.qtyPerOrder, existing.cadenceWeeks, 'dinner');
+      if (existing)
+        handleUpdateLine(fix.targetItemId, existing.qtyPerOrder, existing.cadenceWeeks, 'dinner');
     } else if (fix.type === 'swap_item' && fix.replacementItemId) {
       handleUpdateLine(fix.targetItemId, 0);
       handleUpdateLine(fix.replacementItemId, fix.qty ?? 1, fix.cadenceWeeks ?? 1);
@@ -251,7 +246,7 @@ export default function App() {
     const blob = new Blob(
       [
         JSON.stringify(
-          { profile, activePresetId, cart, customItems, weekNumber, emfChecklistDone, pantryState, orderHistory },
+          { profile, activePresetId, cart, customItems, weekNumber, pantryState, orderHistory },
           null,
           2
         ),
@@ -278,7 +273,6 @@ export default function App() {
         if (parsed.customItems) setCustomItems(parsed.customItems);
         if (parsed.orderHistory) setOrderHistory(parsed.orderHistory);
         if (parsed.pantryState) setPantryState(parsed.pantryState);
-        if (parsed.emfChecklistDone) setEmfChecklistDone(parsed.emfChecklistDone);
       } catch {
         alert('Invalid backup JSON file.');
       }
@@ -290,6 +284,7 @@ export default function App() {
     setProfile(DEFAULT_PROFILE);
     handleSelectPreset(DIET_PRESETS[0].id);
     setWeekNumber(1);
+    setShopStoreFilter('all');
   };
 
   const TABS: { id: TabId; label: string; icon: React.ReactNode; badge?: string }[] = [
@@ -298,6 +293,12 @@ export default function App() {
       label: 'One-Stop Shop',
       icon: <ShoppingCart className="w-4 h-4" />,
       badge: `${cart.length}`,
+    },
+    {
+      id: 'map',
+      label: 'Australia Delivery Map',
+      icon: <Globe2 className="w-4 h-4" />,
+      badge: `${AUSTRALIA_DISTRIBUTORS.length}`,
     },
     {
       id: 'nutrition',
@@ -319,9 +320,9 @@ export default function App() {
     },
     {
       id: 'nontoxic',
-      label: 'Non-Toxic & EMF',
+      label: 'Non-Toxic Home',
       icon: <ShieldCheck className="w-4 h-4" />,
-      badge: `${analysis.purityScore}%`,
+      badge: '12',
     },
     {
       id: 'meals',
@@ -342,14 +343,15 @@ export default function App() {
                 <Leaf className="w-5 h-5" />
               </div>
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <h1 className="font-display text-lg font-bold tracking-tight">VerdantOS</h1>
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600/15 text-emerald-700 dark:text-emerald-300">
-                    Certified Organic · Zero-Toxin · Low-EMF
+                    All-Australia Organic · Zero Pesticides/GMOs · Non-Toxic Home
                   </span>
                 </div>
                 <p className="text-[11px] text-[var(--text-secondary)]">
-                  One-Stop Organic Grocery, Freshness, NHMRC Micronutrient &amp; Non-Toxic Home OS
+                  One-Stop Certified Organic Food, {AUSTRALIA_DISTRIBUTORS.length} AU Delivery
+                  Circles, NHMRC Micronutrients &amp; Audited Non-Toxic Living
                 </p>
               </div>
             </div>
@@ -398,12 +400,12 @@ export default function App() {
                 value={profile.season}
                 onChange={(e) => setProfile((p) => ({ ...p, season: e.target.value as Season }))}
                 className="px-2.5 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] font-medium capitalize cursor-pointer"
-                aria-label="Melbourne season"
+                aria-label="Australian season"
               >
-                <option value="summer" className="text-black">VIC Summer</option>
-                <option value="autumn" className="text-black">VIC Autumn</option>
-                <option value="winter" className="text-black">VIC Winter</option>
-                <option value="spring" className="text-black">VIC Spring</option>
+                <option value="summer" className="text-black">AU Summer</option>
+                <option value="autumn" className="text-black">AU Autumn</option>
+                <option value="winter" className="text-black">AU Winter</option>
+                <option value="spring" className="text-black">AU Spring</option>
               </select>
 
               <button
@@ -501,10 +503,31 @@ export default function App() {
             cart={cart}
             analysis={analysis}
             profile={profile}
+            initialStoreFilter={shopStoreFilter}
             onUpdateLine={handleUpdateLine}
             onAddCustomItem={(item) => setCustomItems((prev) => [...prev, item])}
+            onInspectItem={setInspectItem}
             onGoToCheckout={() => setTab('checkout')}
             onGoToNutrition={() => setTab('nutrition')}
+          />
+        )}
+
+        {tab === 'map' && (
+          <AustraliaMapView
+            profile={profile}
+            onSelectLocation={(loc) =>
+              setProfile((p) => ({
+                ...p,
+                suburb: loc.suburb,
+                postcode: loc.postcode,
+                userLat: loc.lat,
+                userLng: loc.lng,
+              }))
+            }
+            onJumpToStoreInShop={(storeId) => {
+              setShopStoreFilter(storeId as StoreId);
+              setTab('shop');
+            }}
           />
         )}
 
@@ -525,7 +548,6 @@ export default function App() {
             onChangeWeek={setWeekNumber}
             onLogOrder={(rec) => {
               setOrderHistory((prev) => [rec, ...prev]);
-              // Auto-restock ordered multi-week items in pantry tracker
               const storeSum = analysis.storeSummaries.find((s) => s.storeId === rec.storeId);
               if (storeSum) {
                 setPantryState((prev) => {
@@ -562,16 +584,13 @@ export default function App() {
         )}
 
         {tab === 'nontoxic' && (
-          <NonToxicEmfView
+          <NonToxicHomeView
             catalog={fullCatalog}
             cart={cart}
             analysis={analysis}
-            emfChecklistDone={emfChecklistDone}
-            onToggleEmfCheck={(id) =>
-              setEmfChecklistDone((prev) => ({ ...prev, [id]: !prev[id] }))
-            }
-            onUpdateLine={(itemId, qty, cadence) => handleUpdateLine(itemId, qty, cadence)}
+            onUpdateLine={handleUpdateLine}
             onAddBundle={handleAddBundle}
+            onInspectItem={setInspectItem}
           />
         )}
 
@@ -588,7 +607,8 @@ export default function App() {
                 ...prev,
                 [itemId]: {
                   stockPct,
-                  lastRestockedIso: prev[itemId]?.lastRestockedIso ?? new Date().toISOString().slice(0, 10),
+                  lastRestockedIso:
+                    prev[itemId]?.lastRestockedIso ?? new Date().toISOString().slice(0, 10),
                 },
               }))
             }
@@ -596,6 +616,15 @@ export default function App() {
           />
         )}
       </main>
+
+      {/* Deep Product Research Dossier Modal */}
+      <ProductDossierModal
+        item={inspectItem}
+        onClose={() => setInspectItem(null)}
+        onAddToBasket={(item) =>
+          handleUpdateLine(item.id, 1, item.defaultCadenceWeeks, item.mealSlot)
+        }
+      />
     </div>
   );
 }

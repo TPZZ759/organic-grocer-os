@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Plus,
   Minus,
@@ -13,7 +13,7 @@ import {
   Leaf,
   Fish,
   Home,
-  Radio,
+  FileSearch,
 } from 'lucide-react';
 import type {
   CartLine,
@@ -32,8 +32,10 @@ interface ShopViewProps {
   cart: CartLine[];
   analysis: BasketAnalysis;
   profile: HouseholdProfile;
+  initialStoreFilter?: StoreId | 'all';
   onUpdateLine: (itemId: string, qty: number, cadenceWeeks?: number, mealSlot?: MealSlot) => void;
   onAddCustomItem: (item: CatalogItem) => void;
+  onInspectItem: (item: CatalogItem) => void;
   onGoToCheckout: () => void;
   onGoToNutrition: () => void;
 }
@@ -47,7 +49,6 @@ const CATEGORIES: { id: FoodCategory | 'all'; label: string }[] = [
   { id: 'berries_fruit', label: 'Berries & Fruit' },
   { id: 'pantry_seeds', label: 'Seeds & Pantry' },
   { id: 'non_toxic_home', label: 'Non-Toxic Home' },
-  { id: 'emf_circadian', label: 'Low-EMF & Sleep' },
 ];
 
 export const ShopView: React.FC<ShopViewProps> = ({
@@ -55,17 +56,24 @@ export const ShopView: React.FC<ShopViewProps> = ({
   cart,
   analysis,
   profile,
+  initialStoreFilter = 'all',
   onUpdateLine,
   onAddCustomItem,
+  onInspectItem,
   onGoToCheckout,
   onGoToNutrition,
 }) => {
   const [search, setSearch] = useState('');
-  const [selectedStore, setSelectedStore] = useState<StoreId | 'all'>('all');
+  const [selectedStore, setSelectedStore] = useState<StoreId | 'all'>(initialStoreFilter);
   const [selectedCat, setSelectedCat] = useState<FoodCategory | 'all'>('all');
   const [inSeasonOnly, setInSeasonOnly] = useState(false);
   const [hideTraps, setHideTraps] = useState(true);
   const [showCustomModal, setShowCustomModal] = useState(false);
+  const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    setSelectedStore(initialStoreFilter);
+  }, [initialStoreFilter]);
 
   // Custom item form state
   const [customName, setCustomName] = useState('');
@@ -75,6 +83,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
   const [customPrice, setCustomPrice] = useState('12.00');
   const [customGrams, setCustomGrams] = useState('500');
   const [customUrl, setCustomUrl] = useState('https://members.ceresfairfood.org.au/');
+  const [customImageUrl, setCustomImageUrl] = useState('');
 
   const cartMap = useMemo(() => {
     const m: Record<string, CartLine> = {};
@@ -95,6 +104,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
         const hit =
           item.name.toLowerCase().includes(q) ||
           item.sourcingNote.toLowerCase().includes(q) ||
+          (item.research?.farmOrBrandOrigin.toLowerCase().includes(q) ?? false) ||
           STORES[item.storeId].name.toLowerCase().includes(q) ||
           item.certBadges.some((b) => b.toLowerCase().includes(q));
         if (!hit) return false;
@@ -106,7 +116,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
   const handleCreateCustom = (e: React.FormEvent) => {
     e.preventDefault();
     if (!customName.trim()) return;
-    const isNonFood = customCat === 'non_toxic_home' || customCat === 'emf_circadian';
+    const isNonFood = customCat === 'non_toxic_home';
     const newItem: CatalogItem = {
       id: `custom_${Date.now()}`,
       name: customName.trim(),
@@ -116,6 +126,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
       edibleGramsPerUnit: isNonFood ? 0 : Math.max(0, Number(customGrams) || 0),
       priceAud: Math.max(0.01, Number(customPrice) || 10),
       priceBasis: 'est',
+      imageUrl: customImageUrl.trim() || undefined,
       certBadges: ['Custom Item'],
       sourcingNote: 'User-added bespoke catalog item',
       productUrl: customUrl.trim() || STORES[customStore].url,
@@ -124,7 +135,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
       isNonFood,
       defaultCadenceWeeks: 1,
       shelfLifeDays: isNonFood ? 365 : 7,
-      storage: isNonFood ? 'home_gear' : 'fridge',
+      storage: isNonFood ? 'home_care' : 'fridge',
       peakSeasons: ['summer', 'autumn', 'winter', 'spring'],
       nutrientsPer100g: emptyNutrients(),
       isCustom: true,
@@ -132,14 +143,14 @@ export const ShopView: React.FC<ShopViewProps> = ({
     onAddCustomItem(newItem);
     onUpdateLine(newItem.id, 1, 1, newItem.mealSlot);
     setCustomName('');
+    setCustomImageUrl('');
     setShowCustomModal(false);
   };
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-      {/* LEFT: UNIFIED MULTI-STORE CATALOG */}
+      {/* LEFT: UNIFIED MULTI-STORE CATALOG WITH IMAGES & DOSSIERS */}
       <div className="xl:col-span-8 space-y-4">
-        {/* Filter & Search Bar */}
         <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-sm space-y-3">
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative flex-1 min-w-[220px]">
@@ -148,7 +159,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search organic beef, sardines, feta, toothpaste, EMF..."
+                placeholder="Search beef, sardines, farms, soapberries, toothpaste..."
                 className="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-emerald-600/40"
               />
             </div>
@@ -196,7 +207,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
               className="px-3 py-2 text-xs font-semibold rounded-xl bg-[var(--accent-forest)] text-white dark:text-emerald-950 hover:opacity-90 transition flex items-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              Add Custom Item
+              Add Custom
             </button>
           </div>
 
@@ -221,12 +232,13 @@ export const ShopView: React.FC<ShopViewProps> = ({
           </div>
         </div>
 
-        {/* Product Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        {/* Product Cards with Real Photos */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredCatalog.map((item) => {
             const line = cartMap[item.id];
             const inCart = Boolean(line && line.qtyPerOrder > 0);
             const store = STORES[item.storeId];
+            const showImg = Boolean(item.imageUrl && !brokenImages[item.id]);
             const isOffSeason =
               (item.category === 'fresh_produce' || item.category === 'berries_fruit') &&
               item.storage !== 'freezer' &&
@@ -243,7 +255,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
             return (
               <div
                 key={item.id}
-                className={`rounded-2xl border p-4 transition flex flex-col justify-between gap-3 ${
+                className={`rounded-2xl border overflow-hidden transition flex flex-col justify-between ${
                   item.isFarmedSeafood
                     ? 'border-red-500/50 bg-red-500/5'
                     : inCart
@@ -251,22 +263,45 @@ export const ShopView: React.FC<ShopViewProps> = ({
                     : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-emerald-600/40'
                 }`}
               >
-                <div className="space-y-2">
-                  {/* Store & Shelf-life header */}
-                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                <div>
+                  {/* Photo Strip */}
+                  <div
+                    onClick={() => onInspectItem(item)}
+                    className="h-40 w-full bg-white border-b border-[var(--border-subtle)] relative overflow-hidden cursor-pointer group flex items-center justify-center"
+                  >
+                    {showImg ? (
+                      <img
+                        src={item.imageUrl}
+                        alt={item.name}
+                        loading="lazy"
+                        onError={() => setBrokenImages((b) => ({ ...b, [item.id]: true }))}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                    ) : (
+                      <div className="flex flex-col items-center justify-center text-emerald-800/40 p-4">
+                        <Leaf className="w-9 h-9 mb-1" />
+                        <span className="text-[10px] font-bold uppercase tracking-wider">
+                          {item.category.replace('_', ' ')}
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Top-left Store Badge */}
                     <span
-                      className="px-2 py-0.5 rounded-md font-semibold text-white"
+                      className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md text-[10px] font-bold text-white shadow-xs"
                       style={{ backgroundColor: store.accentColor }}
                     >
                       {store.shortName}
                     </span>
-                    <div className="flex items-center gap-1.5 text-[var(--text-secondary)] font-mono-num">
+
+                    {/* Top-right Shelf Life & Season Badge */}
+                    <div className="absolute top-2.5 right-2.5 flex items-center gap-1 font-mono-num text-[10px]">
                       {item.shelfLifeDays && !item.isNonFood && (
                         <span
-                          className={`px-1.5 py-0.5 rounded ${
+                          className={`px-1.5 py-0.5 rounded font-bold shadow-xs ${
                             item.shelfLifeDays <= 4 && item.storage !== 'freezer'
-                              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold'
-                              : 'bg-[var(--bg-subtle)]'
+                              ? 'bg-rose-600 text-white'
+                              : 'bg-black/75 text-white'
                           }`}
                         >
                           {item.storage === 'freezer'
@@ -275,81 +310,96 @@ export const ShopView: React.FC<ShopViewProps> = ({
                         </span>
                       )}
                       {isOffSeason && (
-                        <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold">
+                        <span className="px-1.5 py-0.5 rounded bg-amber-500 text-black font-bold shadow-xs">
                           Off-season
                         </span>
                       )}
                     </div>
+
+                    {/* Bottom-right Dossier Hint */}
+                    <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/70 text-white text-[10px] font-semibold inline-flex items-center gap-1 opacity-90 group-hover:opacity-100">
+                      <FileSearch className="w-3 h-3" /> Research Dossier
+                    </span>
                   </div>
 
-                  {/* Title & Price */}
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <h3 className="text-sm font-semibold leading-snug text-[var(--text-primary)]">
-                        {item.name}
-                      </h3>
-                      <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                        {item.unitLabel}
-                        {costPer100gProt && (
-                          <span className="ml-2 font-mono-num text-emerald-700 dark:text-emerald-400">
-                            · ${costPer100gProt.toFixed(2)}/100g prot
-                          </span>
-                        )}
-                      </p>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <div className="text-base font-bold font-mono-num text-[var(--text-primary)]">
-                        ${item.priceAud.toFixed(2)}
+                  {/* Card Details */}
+                  <div className="p-4 space-y-2">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h3
+                          onClick={() => onInspectItem(item)}
+                          className="text-sm font-bold leading-snug text-[var(--text-primary)] cursor-pointer hover:text-emerald-700 dark:hover:text-emerald-400"
+                        >
+                          {item.name}
+                        </h3>
+                        <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                          {item.unitLabel}
+                          {costPer100gProt && (
+                            <span className="ml-1.5 font-mono-num text-emerald-700 dark:text-emerald-400 font-semibold">
+                              · ${costPer100gProt.toFixed(2)}/100g P
+                            </span>
+                          )}
+                        </p>
                       </div>
-                      <div className="text-[10px] uppercase tracking-wider text-[var(--text-secondary)]">
-                        {item.priceBasis === 'live' ? 'Live AUD' : 'Est AUD'}
+                      <div className="text-right shrink-0">
+                        <div className="text-base font-bold font-mono-num text-[var(--text-primary)]">
+                          ${item.priceAud.toFixed(2)}
+                        </div>
+                        <div className="text-[10px] uppercase tracking-wider text-[var(--text-secondary)]">
+                          {item.priceBasis === 'live' ? 'Live AUD' : 'Est AUD'}
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  {/* Cert badges */}
-                  <div className="flex flex-wrap gap-1">
-                    {item.isFish && (
-                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300">
-                        <Fish className="w-2.5 h-2.5" /> Dinner Only
-                      </span>
+                    {item.research?.farmOrBrandOrigin && (
+                      <div className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300 truncate">
+                        Origin: {item.research.farmOrBrandOrigin}
+                      </div>
                     )}
-                    {item.category === 'non_toxic_home' && (
-                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-teal-500/15 text-teal-700 dark:text-teal-300">
-                        <Home className="w-2.5 h-2.5" /> Non-Toxic
-                      </span>
-                    )}
-                    {item.category === 'emf_circadian' && (
-                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-indigo-500/15 text-indigo-700 dark:text-indigo-300">
-                        <Radio className="w-2.5 h-2.5" /> Low-EMF
-                      </span>
-                    )}
-                    {item.certBadges.map((b) => (
-                      <span
-                        key={b}
-                        className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${
-                          b.includes('AVOID') || b.includes('Warning') || b.includes('Caution')
-                            ? 'bg-red-500/15 text-red-700 dark:text-red-300 font-semibold'
-                            : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
-                        }`}
-                      >
-                        {b}
-                      </span>
-                    ))}
-                  </div>
 
-                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                    {item.sourcingNote}
-                  </p>
-                  {item.bulkDiscount && (
-                    <div className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
-                      ★ Bulk deal: {item.bulkDiscount.label}
+                    <div className="flex flex-wrap gap-1">
+                      {item.isFish && (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300">
+                          <Fish className="w-2.5 h-2.5" /> Dinner Only
+                        </span>
+                      )}
+                      {item.category === 'non_toxic_home' && (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-teal-500/15 text-teal-700 dark:text-teal-300">
+                          <Home className="w-2.5 h-2.5" /> Non-Toxic
+                        </span>
+                      )}
+                      {item.shopifyVariantId && (
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-600/15 text-emerald-800 dark:text-emerald-300">
+                          1-Click Cart
+                        </span>
+                      )}
+                      {item.certBadges.slice(0, 3).map((b) => (
+                        <span
+                          key={b}
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${
+                            b.includes('AVOID') || b.includes('Warning') || b.includes('Caution')
+                              ? 'bg-red-500/15 text-red-700 dark:text-red-300 font-semibold'
+                              : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
+                          }`}
+                        >
+                          {b}
+                        </span>
+                      ))}
                     </div>
-                  )}
+
+                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed line-clamp-2">
+                      {item.sourcingNote}
+                    </p>
+                    {item.bulkDiscount && (
+                      <div className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                        ★ Bulk deal: {item.bulkDiscount.label}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 {/* Controls Footer */}
-                <div className="pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
+                <div className="px-4 py-3 border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)]/60 flex items-center justify-between gap-2">
                   <a
                     href={item.productUrl}
                     target="_blank"
@@ -364,10 +414,15 @@ export const ShopView: React.FC<ShopViewProps> = ({
                       <select
                         value={line.cadenceWeeks}
                         onChange={(e) =>
-                          onUpdateLine(item.id, line.qtyPerOrder, Number(e.target.value), line.mealSlot)
+                          onUpdateLine(
+                            item.id,
+                            line.qtyPerOrder,
+                            Number(e.target.value),
+                            line.mealSlot
+                          )
                         }
                         title="Order frequency (cadence)"
-                        className="text-[11px] font-mono-num px-2 py-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-primary)]"
+                        className="text-[11px] font-mono-num px-2 py-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)]"
                       >
                         <option value={1}>Every 1 wk</option>
                         <option value={2}>Every 2 wks</option>
@@ -386,7 +441,15 @@ export const ShopView: React.FC<ShopViewProps> = ({
                           onClick={() =>
                             onUpdateLine(
                               item.id,
-                              Math.max(0, Number((line.qtyPerOrder - (line.qtyPerOrder <= 2 && line.qtyPerOrder % 1 !== 0 ? 0.5 : 1)).toFixed(2))),
+                              Math.max(
+                                0,
+                                Number(
+                                  (
+                                    line.qtyPerOrder -
+                                    (line.qtyPerOrder <= 2 && line.qtyPerOrder % 1 !== 0 ? 0.5 : 1)
+                                  ).toFixed(2)
+                                )
+                              ),
                               line.cadenceWeeks,
                               line.mealSlot
                             )
@@ -452,7 +515,6 @@ export const ShopView: React.FC<ShopViewProps> = ({
             </span>
           </div>
 
-          {/* 4 Headline KPIs */}
           <div className="grid grid-cols-2 gap-2.5">
             <div className="rounded-xl bg-[var(--bg-subtle)] p-3">
               <div className="text-[11px] text-[var(--text-secondary)]">Amortized / Week</div>
@@ -460,7 +522,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
                 ${analysis.weeklyAmortizedTotalAud.toFixed(2)}
               </div>
               <div className="text-[10px] text-[var(--text-secondary)] font-mono-num">
-                Food ${(analysis.weeklyAmortizedFoodAud + analysis.weeklyAmortizedDeliveryAud).toFixed(0)} · Home/EMF ${analysis.weeklyAmortizedNonFoodAud.toFixed(0)}
+                Food ${(analysis.weeklyAmortizedFoodAud + analysis.weeklyAmortizedDeliveryAud).toFixed(0)} · Home ${analysis.weeklyAmortizedNonFoodAud.toFixed(0)}
               </div>
             </div>
             <div className="rounded-xl bg-[var(--bg-subtle)] p-3">
@@ -494,7 +556,6 @@ export const ShopView: React.FC<ShopViewProps> = ({
             </div>
           </div>
 
-          {/* Safety Alerts Mini Banner */}
           {analysis.safetyAlerts.length > 0 && (
             <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-1.5">
               <div className="text-xs font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
@@ -509,7 +570,6 @@ export const ShopView: React.FC<ShopViewProps> = ({
             </div>
           )}
 
-          {/* Per-Store Free-Delivery Progress Bars & Active Lines */}
           <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1">
             {analysis.storeSummaries.map((s) => {
               const meta = STORES[s.storeId];
@@ -596,7 +656,6 @@ export const ShopView: React.FC<ShopViewProps> = ({
             })}
           </div>
 
-          {/* Primary Actions */}
           <div className="grid grid-cols-2 gap-2 pt-2">
             <button
               onClick={onGoToNutrition}
@@ -702,6 +761,15 @@ export const ShopView: React.FC<ShopViewProps> = ({
                     className="w-full px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] font-mono-num"
                   />
                 </div>
+              </div>
+              <div>
+                <label className="block text-xs font-medium mb-1">Product Photo URL (Optional)</label>
+                <input
+                  value={customImageUrl}
+                  onChange={(e) => setCustomImageUrl(e.target.value)}
+                  placeholder="https://..."
+                  className="w-full px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs"
+                />
               </div>
               <div>
                 <label className="block text-xs font-medium mb-1">Store Product URL</label>

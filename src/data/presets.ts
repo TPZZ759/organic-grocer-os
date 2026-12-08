@@ -67,13 +67,13 @@ export const DIET_PRESETS: DietPreset[] = [
   },
   {
     id: 'tier1_ancestral_complete',
-    name: 'Full Ancestral One-Stop (+ Non-Toxic Home & EMF)',
+    name: 'Full Ancestral One-Stop (Food + Non-Toxic Home)',
     shortLabel: 'Full Non-Toxic OS',
-    badge: 'Food + Home + EMF',
-    tagline: 'Tier 2 100% NRV Organic Food + Non-Toxic Oral/Laundry/Castile + Low-EMF Essentials',
+    badge: 'Food + 12 Home Audited',
+    tagline: 'Tier 2 100% NRV Organic Food + Full-INCI Non-Toxic Oral, Laundry, Dish, Castile, Tallow & SPF',
     description:
-      'Everything in one place: 100% NRV Certified Organic food plus fluoride-free toothpaste, fragrance-free laundry/dish detergents, Dr. Bronner’s Castile soap, water filter cartridge, Wi-Fi night timer, Ethernet kit & circadian amber bulbs amortized cleanly per week.',
-    approxWeeklyAud: 224,
+      'Everything human-aligned in one workspace: 100% NRV Certified Organic whole food paired with Full-INCI audited fluoride-free toothpaste, PFAS-free silk floss, Organic Soapberries laundry, zero-ethoxylate dish care, Dr. Bronner’s Castile soap, No Pong deodorant, Thrive grass-fed tallow, Koala Eco cleaner & SunButter SPF 50.',
+    approxWeeklyAud: 222,
     lines: [
       { itemId: 'hagens_beef_liver_mince', qtyPerOrder: 9, cadenceWeeks: 9, mealSlot: 'dinner' },
       { itemId: 'peninsula_lamb_mince', qtyPerOrder: 2, cadenceWeeks: 2, mealSlot: 'dinner' },
@@ -98,17 +98,16 @@ export const DIET_PRESETS: DietPreset[] = [
       { itemId: 'pantry_pepitas_500g', qtyPerOrder: 1, cadenceWeeks: 2, mealSlot: 'lunch' },
       { itemId: 'pantry_dulse_flakes', qtyPerOrder: 1, cadenceWeeks: 10, mealSlot: 'pantry' },
       { itemId: 'pantry_evoo_1l', qtyPerOrder: 1, cadenceWeeks: 8.5, mealSlot: 'pantry' },
-      // Non-toxic home care
-      { itemId: 'nt_toothpaste_nha', qtyPerOrder: 1, cadenceWeeks: 8, mealSlot: 'non_food' },
-      { itemId: 'nt_laundry_detergent', qtyPerOrder: 1, cadenceWeeks: 8, mealSlot: 'non_food' },
-      { itemId: 'nt_dish_liquid', qtyPerOrder: 1, cadenceWeeks: 6, mealSlot: 'non_food' },
-      { itemId: 'nt_dr_bronners_castile', qtyPerOrder: 1, cadenceWeeks: 12, mealSlot: 'non_food' },
-      { itemId: 'nt_deodorant_natural', qtyPerOrder: 1, cadenceWeeks: 12, mealSlot: 'non_food' },
-      { itemId: 'nt_water_filter_cartridge', qtyPerOrder: 1, cadenceWeeks: 26, mealSlot: 'non_food' },
-      // Low-EMF & Circadian essentials (amortized 52 wks)
-      { itemId: 'emf_router_timer', qtyPerOrder: 1, cadenceWeeks: 52, mealSlot: 'non_food' },
-      { itemId: 'emf_ethernet_kit', qtyPerOrder: 1, cadenceWeeks: 52, mealSlot: 'non_food' },
-      { itemId: 'emf_circadian_bulbs', qtyPerOrder: 1, cadenceWeeks: 52, mealSlot: 'non_food' },
+      // Full-INCI Audited Non-Toxic Home & Personal Care
+      { itemId: 'nt_dr_bronner_toothpaste', qtyPerOrder: 1, cadenceWeeks: 8, mealSlot: 'non_food' },
+      { itemId: 'nt_turtle_tribe_floss_brush', qtyPerOrder: 1, cadenceWeeks: 12, mealSlot: 'non_food' },
+      { itemId: 'nt_soapberries_laundry', qtyPerOrder: 1, cadenceWeeks: 26, mealSlot: 'non_food' },
+      { itemId: 'nt_abode_kinkin_dish', qtyPerOrder: 1, cadenceWeeks: 10, mealSlot: 'non_food' },
+      { itemId: 'nt_dr_bronners_castile', qtyPerOrder: 1, cadenceWeeks: 20, mealSlot: 'non_food' },
+      { itemId: 'nt_no_pong_deodorant', qtyPerOrder: 1, cadenceWeeks: 14, mealSlot: 'non_food' },
+      { itemId: 'nt_thrive_tallow_balm', qtyPerOrder: 1, cadenceWeeks: 14, mealSlot: 'non_food' },
+      { itemId: 'nt_koala_eco_surface', qtyPerOrder: 1, cadenceWeeks: 10, mealSlot: 'non_food' },
+      { itemId: 'nt_sunbutter_spf50', qtyPerOrder: 1, cadenceWeeks: 12, mealSlot: 'non_food' },
     ],
   },
   {

@@ -169,11 +169,9 @@ export function analyzeBasket(
     const item = catalogMap[line.itemId];
     if (!item || line.qtyPerOrder <= 0) continue;
 
-    // Non-food household/EMF items don't necessarily scale 1:1 with people (scale gently for toiletries, 1x for gear)
+    // Non-food household items scale gently with household size
     const lineScale = item.isNonFood
-      ? item.category === 'emf_circadian'
-        ? 1
-        : Math.max(1, Math.ceil(scaleFactor * 0.7))
+      ? Math.max(1, Math.ceil(scaleFactor * 0.7))
       : scaleFactor;
 
     const scaledQty = Number((line.qtyPerOrder * lineScale).toFixed(2));
