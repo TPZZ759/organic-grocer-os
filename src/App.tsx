@@ -20,6 +20,7 @@ import type {
   StoreId,
 } from './types';
 import { FULL_CATALOG } from './data/fullCatalog';
+import { loadNationalCatalog } from './data/loadNationalCatalog';
 import { DIET_PRESETS } from './data/presets';
 import { NRV_PROFILES } from './data/nrv';
 import { AU_LOCATIONS, AUSTRALIA_DISTRIBUTORS } from './data/australiaDistributors';
@@ -92,6 +93,7 @@ export default function App() {
   );
   const [cart, setCart] = useState<CartLine[]>(saved.cart ?? DIET_PRESETS[0].lines);
   const [customItems, setCustomItems] = useState<CatalogItem[]>(saved.customItems ?? []);
+  const [nationalItems, setNationalItems] = useState<CatalogItem[]>([]);
   const [weekNumber, setWeekNumber] = useState<number>(saved.weekNumber ?? 1);
   const [pantryState, setPantryState] = useState<PantryTrackerState>(saved.pantryState ?? {});
   const [orderHistory, setOrderHistory] = useState<OrderHistoryRecord[]>(saved.orderHistory ?? []);
@@ -135,7 +137,24 @@ export default function App() {
     orderHistory,
   ]);
 
-  const fullCatalog = useMemo(() => [...FULL_CATALOG, ...customItems], [customItems]);
+  useEffect(() => {
+    let active = true;
+    loadNationalCatalog()
+      .then((items) => {
+        if (active) setNationalItems(items);
+      })
+      .catch(() => {
+        // graceful fallback to flagship 139 catalog
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const fullCatalog = useMemo(
+    () => [...FULL_CATALOG, ...nationalItems, ...customItems],
+    [nationalItems, customItems]
+  );
 
   const catalogMap = useMemo(() => {
     const m: Record<string, CatalogItem> = {};

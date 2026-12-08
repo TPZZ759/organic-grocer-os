@@ -7,6 +7,10 @@ export type StoreId =
   | 'wholesome'
   | 'greensoul'
   | 'biome'
+  | 'partandparcel'
+  | 'sprayfree'
+  | 'featherandbone'
+  | 'dirtyclean'
   | 'specialty';
 
 export type StorePlatform =

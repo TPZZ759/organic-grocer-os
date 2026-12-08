@@ -1,15 +1,17 @@
 # Real Food Australia (RFA)
 
-**100% Ad-Free Certified Organic Groceries, 63-Store Australia Delivery Map & Audited Non-Toxic Home Directory — Built for Every Australian.**
+**100% Ad-Free Certified Organic Supermarket — 1,502 Live-Verified Products, 63-Store Australia Delivery Map & Audited Non-Toxic Home Directory — Built for Every Australian.**
 
-Real Food Australia makes it effortless for any Australian household (ages 18 to 85) to shop strictly **Certified Organic & Biodynamic whole food** (grass-fed/finished red meat, pasture-raised poultry & eggs, wild-caught seafood only — zero farmed salmon) alongside **Full-INCI-audited Non-Toxic Home & Body essentials**, then check out directly on each Australian store's official website with items pre-filled in cart.
+> **Live Web App (GitHub Pages):** [https://tpzz759.github.io/organic-grocer-os/](https://tpzz759.github.io/organic-grocer-os/)
+
+Real Food Australia makes it effortless for any Australian household (ages 18 to 85) to browse **1,502 live-verified, in-stock Certified Organic & Biodynamic whole foods** (grass-fed/finished beef & lamb, pasture-raised poultry & eggs, wild-caught seafood only — zero farmed salmon) alongside **318 purity-vetted Non-Toxic Home & Body essentials**, then check out directly on each verified Australian store's official website with items pre-filled in cart.
 
 ---
 
 ## Live Preview
 
-### 1. Clean Everyday Supermarket Storefront (139 Live-Verified Products)
-Effortless aisle navigation, real store product photography, big center search, `Ships Australia-Wide` filter, and a 1-click **`A+` Large Text** accessibility mode.
+### 1. Clean Everyday Supermarket Storefront (1,502 Live-Verified Products)
+Effortless aisle navigation, real store product photography, big center search, `Ships Australia-Wide` & state filters (VIC, NSW, QLD, WA), and a 1-click **`A+` Large Text** accessibility mode.
 
 ![Real Food Australia Storefront](docs/screenshots/01-storefront.png)
 
@@ -19,7 +21,7 @@ Adjust quantities, choose household size (`1–6 People`), track free-delivery t
 ![Slide-Over Basket Drawer](docs/screenshots/02-basket-drawer.png)
 
 ### 3. Ingredients, Farm Origin & Toxin-Risk Safety Report on Every Product
-Click any product to inspect its farm origin, certification body & number (ACO, NASAA, Demeter, Southern Cross Certified, TGA), full ingredients, confirmed-absent toxins, cooking/storage tips, and per-100g nutrition.
+Click any product to inspect its farm/brand origin, certification details (ACO, NASAA, Demeter, Southern Cross Certified, TGA), full ingredients, confirmed-absent toxins, cooking/storage tips, and per-100g nutrition.
 
 ![Product Ingredients, Origin & Safety Report](docs/screenshots/03-product-safety-report.png)
 
@@ -35,32 +37,36 @@ Real Food Australia never processes payments, adds markups, or shows ads. Clicki
 
 ---
 
-## What Is Inside (139 Verified Products Across Every Aisle)
+## Complete National Catalog — 1,502 Live-Verified Products
 
-| Supermarket Aisle | Items | Highlights |
+| Supermarket Aisle | Live Products | Highlights |
 |---|---|---|
-| **Fresh Vegetables** | 33 | Organic potatoes, garlic, fresh ginger, Swiss Brown mushrooms, Kent pumpkin, Tuscan kale, baby cos lettuce, celery, beetroot, broccoli, carrots, spinach, tomatoes, cucumbers, sweet potatoes & herbs |
-| **Fruit & Berries** | 8 | Organic Queensland bananas, Pink Lady apples, Valencia oranges, Packham pears, Medjool dates, fresh strawberries & Elgin frozen wild blueberries |
-| **Meat & Poultry** | 16 | Whole free-range organic chicken, chicken breast/thighs/drumsticks, grass-fed scotch fillet, eye fillet, porterhouse, beef & liver mince, Bultarra saltbush lamb chops, nitrate-free bacon & preservative-free pork sausages |
-| **Wild Seafood** | 7 | Wild sardines in organic EVOO (tins & glass jars), wild mackerel & wild Alaskan sockeye salmon (**zero farmed Atlantic salmon**) |
-| **Eggs, Milk & Dairy** | 19 | Schulz unhomogenised full-cream organic milk, Symon's aged cheddar, pot-set Greek yoghurt, pasture eggs, Demeter feta & haloumi, Sol biodynamic grass-fed ghee & zero-gum oat milk |
-| **Bakery & Grains** | 7 | CERES biodynamic country & seeded sourdough loaves, Australian organic rolled oats, Lotus basmati rice, Italian organic spelt spaghetti & organic quinoa puffs |
-| **Pantry, Oils & Drinks** | 25 | Glass-jar organic passata, Australian raw organic honey, Bragg ACV w/ Mother, organic tahini, raw almond butter, maple syrup, cold-pressed coconut oil & cream, slow-simmered beef & chicken bone broths, Fairtrade organic coffee beans, ceremonial matcha, raw Criollo cacao, unrefined Celtic sea salt, EVOO & seeds |
-| **Non-Toxic Home & Body** | 24 | Fluoride-free toothpaste, castor-bean bamboo toothbrush, PFAS-free silk floss, soapberries, Abode fragrance-free laundry & dish liquid, oxygen bleach, NZ wool dryer balls, bamboo dish brush, zero-plastic dish soap block, unbleached compostable cloths, Glasslock glass food containers, Castile soap, grass-fed tallow balm, Hurraw lip balm, magnesium oil, DEET-free insect repellent, Waters Co glass water filter & TGA-listed SunButter SPF 50 |
+| **Fresh Vegetables** | **126** | Organic potatoes, garlic, ginger, mushrooms, pumpkin, Tuscan kale, cos lettuce, celery, beetroot, broccoli, carrots, spinach, tomatoes, cucumbers, sweet potatoes & fresh herbs |
+| **Fruit & Berries** | **77** | Organic Queensland bananas, Pink Lady apples, Valencia oranges, Packham pears, avocados, lemons, Medjool dates, fresh strawberries & frozen wild blueberries |
+| **Meat & Poultry** | **195** | Whole free-range organic chicken, breasts, thighs, drumsticks, grass-fed scotch/eye/porterhouse steaks, beef & liver mince, Bultarra saltbush lamb, regenerative NSW & WA meats, nitrate-free bacon & preservative-free sausages |
+| **Wild Seafood** | **10** | Wild sardines in organic EVOO (tins & glass jars), wild mackerel & wild Alaskan sockeye salmon (**zero farmed Atlantic salmon**) |
+| **Eggs, Milk & Dairy** | **117** | Unhomogenised full-cream organic milk, aged cheddar, pot-set Greek yoghurt, pasture eggs, Demeter feta & haloumi, biodynamic grass-fed ghee & clean plant milks |
+| **Bakery & Grains** | **89** | Biodynamic country & seeded sourdough loaves, Australian organic rolled oats, basmati & brown rice, ancient spelt pasta, quinoa, buckwheat & flours |
+| **Pantry, Oils & Drinks** | **570** | Glass-jar passata, raw Australian honey, Bragg ACV w/ Mother, tahini, almond/nut butters, maple syrup, cold-pressed coconut oil & EVOO, organic bone broths, Fairtrade organic coffee, ceremonial matcha, raw cacao, Celtic sea salt & wholefood pantry staples |
+| **Non-Toxic Home & Body** | **318** | Fluoride-free toothpaste, bamboo toothbrushes, PFAS-free silk floss, soapberries, fragrance-free laundry & dish care, pure oxygen bleach, NZ wool dryer balls, bamboo dish brushes, unbleached compostable cloths, Glasslock glass food containers, Castile soap, grass-fed tallow balm, Hurraw lip balm, magnesium oil, DEET-free insect repellent, Waters Co glass water filters & TGA-listed SunButter SPF 50 |
 
 ---
 
-## Direct Store Checkout Integration
+## Direct Store Checkout Across Australia
 
-- **1-Click Pre-Filled Shopify Checkout (`/cart/<variantId>:<qty>,...`)**:
+- **8 Verified Stores with 1-Click Pre-Filled Shopify Checkout (`/cart/<variantId>:<qty>,...`)**:
   - **Australian Organic Products** *(Ships Australia-Wide + Free Keysborough VIC Click & Collect)*
-  - **Biome Eco Stores** *(Ships Australia-Wide Plastic-Free)*
+  - **Part & Parcel Australia** *(Ships Australia-Wide Plastic-Free)*
+  - **Biome Eco Stores** *(B Corp · Ships Australia-Wide Plastic-Free)*
   - **Hagen's Organics** *(Melbourne Organic Butcher — SX Cert #25247)*
   - **Local Organic Delivery** *(Melbourne ACO/NASAA Organic Grocer)*
-- **1-Click Same-Origin Cart Auto-Fill (Bookmarklet & Script)**:
-  - **CERES Fair Food** *(Not-for-Profit Social Enterprise — 100% mapped product slugs)*
-- **Guided Direct Links & Multi-Tab Launch**:
-  - **Peninsula Organic Farmgate**, **Holy Organic**, and verified direct Australian brands.
+  - **Feather and Bone** *(Sydney & Regional NSW Regenerative Butcher)*
+  - **Spray-Free Farmacy / Joy Wholefoods** *(Brisbane, Gold Coast & Sunshine Coast QLD)*
+  - **Dirty Clean Food** *(Perth & South West WA Regenerative Farms)*
+- **1-Click Same-Origin Cart Auto-Fill**:
+  - **CERES Fair Food** *(Melbourne Not-for-Profit Social Enterprise)*
+- **Guided Local Farmgates**:
+  - **Peninsula Organic Farmgate**, **Holy Organic**, and 63 mapped regional distributors across all 8 states & territories.
 
 ---
 
@@ -85,7 +91,7 @@ npm run dev
 
 Or on Windows, double-click **`launch.bat`** to start locally at `http://localhost:5179`.
 
-### Tech Stack
-- **Vite + React 19 + TypeScript + Tailwind CSS v4**
-- **Leaflet** (Esri World Topo / OpenStreetMap zero-API-key tiles)
-- **Local-First Privacy**: Zero tracking, zero ads, zero external accounts required (basket & preferences saved locally in your browser).
+### Tech Stack & Privacy
+- **Vite + React 19 + TypeScript + Tailwind CSS v4** (code-split national catalog for instant page loads)
+- **Leaflet** (zero-API-key Esri World Topo / OpenStreetMap tiles)
+- **Local-First Privacy**: Zero tracking, zero ads, zero sponsorships, zero accounts required.

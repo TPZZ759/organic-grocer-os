@@ -65,11 +65,12 @@ export const ShopView: React.FC<ShopViewProps> = ({
   onClearSearch,
 }) => {
   const [selectedAisle, setSelectedAisle] = useState<FoodCategory | 'all'>('all');
-  const [selectedStore, setSelectedStore] = useState<StoreId | 'all' | 'national'>(
+  const [selectedStore, setSelectedStore] = useState<StoreId | 'all' | 'national' | 'vic'>(
     initialStoreFilter
   );
   const [inSeasonOnly, setInSeasonOnly] = useState(false);
   const [sortBy, setSortBy] = useState<SortMode>('featured');
+  const [visibleCount, setVisibleCount] = useState<number>(36);
   const [showStarters, setShowStarters] = useState(true);
   const [showCustomModal, setShowCustomModal] = useState(false);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
@@ -77,6 +78,10 @@ export const ShopView: React.FC<ShopViewProps> = ({
   useEffect(() => {
     setSelectedStore(initialStoreFilter);
   }, [initialStoreFilter]);
+
+  useEffect(() => {
+    setVisibleCount(36);
+  }, [selectedAisle, selectedStore, inSeasonOnly, sortBy, searchQuery]);
 
   // Custom item form state
   const [customName, setCustomName] = useState('');
@@ -112,7 +117,21 @@ export const ShopView: React.FC<ShopViewProps> = ({
   const filteredCatalog = useMemo(() => {
     const list = cleanCatalog.filter((item) => {
       if (selectedStore === 'national') {
-        if (item.storeId !== 'wholesome' && item.storeId !== 'biome') return false;
+        if (
+          item.storeId !== 'wholesome' &&
+          item.storeId !== 'biome' &&
+          item.storeId !== 'partandparcel'
+        )
+          return false;
+      } else if (selectedStore === 'vic') {
+        if (
+          item.storeId !== 'ceres' &&
+          item.storeId !== 'lod' &&
+          item.storeId !== 'hagens' &&
+          item.storeId !== 'peninsula' &&
+          item.storeId !== 'holy'
+        )
+          return false;
       } else if (selectedStore !== 'all' && item.storeId !== selectedStore) {
         return false;
       }
@@ -315,17 +334,23 @@ export const ShopView: React.FC<ShopViewProps> = ({
               <select
                 value={selectedStore}
                 onChange={(e) =>
-                  setSelectedStore(e.target.value as StoreId | 'all' | 'national')
+                  setSelectedStore(e.target.value as StoreId | 'all' | 'national' | 'vic')
                 }
                 className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm font-medium cursor-pointer"
               >
-                <option value="all">All Verified Stores</option>
+                <option value="all">All Verified Stores ({cleanCatalog.length})</option>
                 <option value="national">Ships Australia-Wide (Any Postcode)</option>
-                {STORE_LIST.filter((s) => s.id !== 'greensoul').map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
+                <option value="vic">Melbourne &amp; Victoria Local Stores</option>
+                <option value="featherandbone">Sydney &amp; NSW — Feather and Bone</option>
+                <option value="sprayfree">Brisbane &amp; QLD — Spray-Free Farmacy</option>
+                <option value="dirtyclean">Perth &amp; WA — Dirty Clean Food</option>
+                <optgroup label="Individual Stores">
+                  {STORE_LIST.filter((s) => s.id !== 'greensoul').map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </optgroup>
               </select>
             </div>
 
@@ -410,14 +435,17 @@ export const ShopView: React.FC<ShopViewProps> = ({
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
-              {filteredCatalog.map((item) => {
-                const line = cartMap[item.id];
-                const inCart = Boolean(line && line.qtyPerOrder > 0);
-                const store = STORES[item.storeId];
-                const showImg = Boolean(item.imageUrl && !brokenImages[item.id]);
-                const shipsNational =
-                  item.storeId === 'wholesome' || item.storeId === 'biome';
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
+                {filteredCatalog.slice(0, visibleCount).map((item) => {
+                  const line = cartMap[item.id];
+                  const inCart = Boolean(line && line.qtyPerOrder > 0);
+                  const store = STORES[item.storeId];
+                  const showImg = Boolean(item.imageUrl && !brokenImages[item.id]);
+                  const shipsNational =
+                    item.storeId === 'wholesome' ||
+                    item.storeId === 'biome' ||
+                    item.storeId === 'partandparcel';
 
                 return (
                   <article
@@ -559,6 +587,23 @@ export const ShopView: React.FC<ShopViewProps> = ({
                   </article>
                 );
               })}
+              </div>
+
+              {/* Clean Load More Bar */}
+              {visibleCount < filteredCatalog.length && (
+                <div className="flex flex-col items-center gap-2 pt-2">
+                  <p className="text-sm text-[var(--text-secondary)]">
+                    Showing <strong className="text-[var(--text-primary)]">{Math.min(visibleCount, filteredCatalog.length)}</strong> of{' '}
+                    <strong className="text-[var(--text-primary)]">{filteredCatalog.length}</strong> verified products
+                  </p>
+                  <button
+                    onClick={() => setVisibleCount((c) => c + 36)}
+                    className="px-6 py-3 rounded-xl border border-[var(--accent-forest)] bg-[var(--bg-surface)] text-[var(--accent-forest)] text-sm font-bold hover:bg-[var(--accent-mint)]/50 transition cursor-pointer"
+                  >
+                    Show 36 More Products
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>

@@ -554,6 +554,7 @@ export const AUSTRALIA_DISTRIBUTORS: AustraliaDistributor[] = [
     url: 'https://featherandbone.com.au',
     platform: 'Shopify',
     highlights: 'Australia’s benchmark ethical nose-to-tail whole-carcass butcher with 100% pasture-raised meats.',
+    linkedStoreId: 'featherandbone',
   },
   {
     id: 'our-cow-nsw',
@@ -787,6 +788,7 @@ export const AUSTRALIA_DISTRIBUTORS: AustraliaDistributor[] = [
     url: 'https://joywholefoods.com.au',
     platform: 'Shopify',
     highlights: 'Rebranded Spray-Free Farmacy; stocks Mungalli Biodynamic dairy, regenerative meats & wild seafood boxes.',
+    linkedStoreId: 'sprayfree',
   },
   {
     id: 'organic-and-quality-foods',
@@ -1062,6 +1064,7 @@ export const AUSTRALIA_DISTRIBUTORS: AustraliaDistributor[] = [
     url: 'https://www.dirtycleanfood.com.au',
     platform: 'Shopify',
     highlights: 'Independent WA regenerative meat, wild WA seafood & produce cold-chain courier; free ≥$120.',
+    linkedStoreId: 'dirtyclean',
   },
   {
     id: 'perth-organics-wa',
@@ -1382,6 +1385,7 @@ export const AUSTRALIA_DISTRIBUTORS: AustraliaDistributor[] = [
     url: 'https://www.partandparcel.com.au',
     platform: 'Shopify',
     highlights: 'Moorabbin VIC-based organic pantry & low-tox home courier shipping plastic-free Australia-wide (free ≥$120 metro).',
+    linkedStoreId: 'partandparcel',
   },
   {
     id: 'butchercrowd-au',
