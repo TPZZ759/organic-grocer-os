@@ -10,9 +10,10 @@ import {
   Terminal,
   ShieldCheck,
   ArrowRight,
+  RefreshCw,
 } from 'lucide-react';
 import type { BasketAnalysis, StoreOrderSummary } from '../engine/nutrition';
-import type { HouseholdProfile, OrderHistoryRecord } from '../types';
+import type { HouseholdProfile, LiveItemStatus, OrderHistoryRecord } from '../types';
 import { STORES } from '../data/stores';
 import {
   buildCeresAutoFillInfo,
@@ -24,6 +25,9 @@ interface CheckoutHubProps {
   analysis: BasketAnalysis;
   profile: HouseholdProfile;
   weekNumber: number;
+  liveStatuses: Record<string, LiveItemStatus>;
+  isVerifyingCart: boolean;
+  onVerifyCartLive: () => void;
   onChangeWeek: (w: number) => void;
   onLogOrder: (record: OrderHistoryRecord) => void;
   onToggleBaxterPickup: () => void;
@@ -63,6 +67,9 @@ export const CheckoutHub: React.FC<CheckoutHubProps> = ({
   analysis,
   profile,
   weekNumber,
+  liveStatuses = {},
+  isVerifyingCart,
+  onVerifyCartLive,
   onChangeWeek,
   onLogOrder,
   onToggleBaxterPickup,
@@ -71,6 +78,18 @@ export const CheckoutHub: React.FC<CheckoutHubProps> = ({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [loggedStoreId, setLoggedStoreId] = useState<string | null>(null);
   const [showCeresHelp, setShowCeresHelp] = useState(false);
+
+  // Auto-verify all Shopify items in the basket directly against opposing stores when entering Checkout!
+  useEffect(() => {
+    onVerifyCartLive();
+  }, []);
+
+  const allDueItems = analysis.storeSummaries.flatMap((s) =>
+    s.lines.filter((l) => l.dueThisWeek).map((l) => l.item)
+  );
+  const verifiedLiveItems = allDueItems.filter((i) => Boolean(liveStatuses[i.id]));
+  const outOfStockItems = allDueItems.filter((i) => liveStatuses[i.id]?.inStock === false);
+  const priceChangedItems = allDueItems.filter((i) => Boolean(liveStatuses[i.id]?.priceChangedFrom));
 
   const copyText = (key: string, text: string) => {
     navigator.clipboard.writeText(text);
@@ -178,6 +197,44 @@ export const CheckoutHub: React.FC<CheckoutHubProps> = ({
               </button>
             )}
           </div>
+        </div>
+
+        {/* Live Pre-Checkout Store Verification Bar */}
+        <div className="rounded-xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2 flex-wrap">
+            {isVerifyingCart ? (
+              <span className="inline-flex items-center gap-2 font-semibold text-[var(--accent-forest)]">
+                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                Checking live stock &amp; prices directly on opposing Australian stores…
+              </span>
+            ) : outOfStockItems.length > 0 ? (
+              <span className="inline-flex items-center gap-1.5 font-bold text-red-700 dark:text-red-400">
+                <AlertCircle className="w-4 h-4" />
+                {outOfStockItems.length} item(s) currently out of stock on store (marked below)
+              </span>
+            ) : verifiedLiveItems.length > 0 ? (
+              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
+                <CheckCircle2 className="w-4 h-4" />
+                Live-verified {verifiedLiveItems.length} Shopify item(s) in stock directly from stores
+                {priceChangedItems.length > 0
+                  ? ` · ${priceChangedItems.length} price(s) updated live`
+                  : ''}
+              </span>
+            ) : (
+              <span className="text-[var(--text-secondary)]">
+                Ready to check live store stock &amp; pricing before checkout.
+              </span>
+            )}
+          </div>
+
+          <button
+            onClick={onVerifyCartLive}
+            disabled={isVerifyingCart}
+            className="px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] font-semibold hover:border-[var(--accent-forest)] disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isVerifyingCart ? 'animate-spin' : ''}`} />
+            Verify Live Now
+          </button>
         </div>
 
         {/* Simple Week Selector & Pickup Option */}
@@ -308,6 +365,16 @@ export const CheckoutHub: React.FC<CheckoutHubProps> = ({
                             {item.zupplyOrderHint && (
                               <div className="text-xs text-[var(--text-secondary)]">
                                 Order note: {item.zupplyOrderHint}
+                              </div>
+                            )}
+                            {liveStatuses[item.id]?.inStock === false && (
+                              <div className="text-xs font-bold text-red-700 dark:text-red-400">
+                                Out of stock on store right now
+                              </div>
+                            )}
+                            {liveStatuses[item.id]?.priceChangedFrom && (
+                              <div className="text-xs font-semibold text-[var(--accent-forest)]">
+                                Price updated live from ${liveStatuses[item.id].priceChangedFrom?.toFixed(2)}
                               </div>
                             )}
                           </div>

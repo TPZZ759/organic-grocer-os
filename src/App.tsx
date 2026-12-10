@@ -12,6 +12,7 @@ import type {
   CartLine,
   CatalogItem,
   HouseholdProfile,
+  LiveItemStatus,
   MealSlot,
   NrvProfileId,
   OrderHistoryRecord,
@@ -25,6 +26,11 @@ import { DIET_PRESETS } from './data/presets';
 import { NRV_PROFILES } from './data/nrv';
 import { AU_LOCATIONS, AUSTRALIA_DISTRIBUTORS } from './data/australiaDistributors';
 import { analyzeBasket, type SafetyAlert } from './engine/nutrition';
+import {
+  fetchLiveSyncMetadata,
+  refreshLiveStorePricesInBrowser,
+  verifyItemsLiveBatch,
+} from './engine/liveSync';
 import { ShopView } from './components/ShopView';
 import { CheckoutHub } from './components/CheckoutHub';
 import { AustraliaMapView } from './components/AustraliaMapView';
@@ -99,6 +105,13 @@ export default function App() {
   const [orderHistory, setOrderHistory] = useState<OrderHistoryRecord[]>(saved.orderHistory ?? []);
   const [inspectItem, setInspectItem] = useState<CatalogItem | null>(null);
   const [shopStoreFilter, setShopStoreFilter] = useState<StoreId | 'all' | 'national'>('all');
+  const [lowFodmapOnly, setLowFodmapOnly] = useState<boolean>(saved.profile?.enforceLowFodmap ?? false);
+  const [includeModerateFodmap, setIncludeModerateFodmap] = useState<boolean>(true);
+  const [liveStatuses, setLiveStatuses] = useState<Record<string, LiveItemStatus>>({});
+  const [lastSyncedIso, setLastSyncedIso] = useState<string | null>(null);
+  const [isRefreshingLive, setIsRefreshingLive] = useState<boolean>(false);
+  const [liveRefreshSummary, setLiveRefreshSummary] = useState<string | null>(null);
+  const [isVerifyingCart, setIsVerifyingCart] = useState<boolean>(false);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
@@ -146,15 +159,41 @@ export default function App() {
       .catch(() => {
         // graceful fallback to flagship 139 catalog
       });
+
+    fetchLiveSyncMetadata().then((meta) => {
+      if (!active || !meta) return;
+      setLastSyncedIso(meta.syncedAtIso);
+      const initialOverrides: Record<string, LiveItemStatus> = {};
+      for (const [id, ov] of Object.entries(meta.flagshipOverrides ?? {})) {
+        initialOverrides[id] = {
+          priceAud: ov.priceAud,
+          inStock: ov.inStock,
+          checkedAtIso: meta.syncedAtIso,
+          variantId: ov.variantId,
+        };
+      }
+      setLiveStatuses((prev) => ({ ...initialOverrides, ...prev }));
+    });
+
     return () => {
       active = false;
     };
   }, []);
 
-  const fullCatalog = useMemo(
-    () => [...FULL_CATALOG, ...nationalItems, ...customItems],
-    [nationalItems, customItems]
-  );
+  const fullCatalog = useMemo(() => {
+    const merged = [...FULL_CATALOG, ...nationalItems, ...customItems];
+    if (Object.keys(liveStatuses).length === 0) return merged;
+    return merged.map((item) => {
+      const st = liveStatuses[item.id];
+      if (!st) return item;
+      return {
+        ...item,
+        priceAud: st.priceAud,
+        inStock: st.inStock,
+        lastSyncedIso: st.checkedAtIso,
+      };
+    });
+  }, [nationalItems, customItems, liveStatuses]);
 
   const catalogMap = useMemo(() => {
     const m: Record<string, CatalogItem> = {};
@@ -172,6 +211,42 @@ export default function App() {
     if (!preset) return;
     setActivePresetId(preset.id);
     setCart(preset.lines.map((l) => ({ ...l })));
+    if (presetId === 'au_low_fodmap_organic') {
+      setLowFodmapOnly(true);
+      setProfile((p) => ({ ...p, enforceLowFodmap: true }));
+    }
+  };
+
+  const handleToggleLowFodmap = () => {
+    setLowFodmapOnly((prev) => {
+      const next = !prev;
+      setProfile((p) => ({ ...p, enforceLowFodmap: next }));
+      return next;
+    });
+  };
+
+  const handleRefreshLiveStores = async () => {
+    setIsRefreshingLive(true);
+    setLiveRefreshSummary(null);
+    const res = await refreshLiveStorePricesInBrowser(fullCatalog);
+    setLiveStatuses((prev) => ({ ...prev, ...res.updates }));
+    setLastSyncedIso(res.checkedAtIso);
+    const updatedCount = Object.keys(res.updates).length;
+    setLiveRefreshSummary(`Verified ${updatedCount} live SKUs across ${res.storesChecked} stores`);
+    setIsRefreshingLive(false);
+  };
+
+  const handleVerifyCartLive = async () => {
+    const cartItems = cart
+      .filter((l) => l.qtyPerOrder > 0)
+      .map((l) => catalogMap[l.itemId])
+      .filter((x): x is CatalogItem => Boolean(x));
+    if (cartItems.length === 0) return;
+    setIsVerifyingCart(true);
+    const results = await verifyItemsLiveBatch(cartItems);
+    setLiveStatuses((prev) => ({ ...prev, ...results }));
+    setLastSyncedIso(new Date().toISOString());
+    setIsVerifyingCart(false);
   };
 
   const handleUpdateLine = (
@@ -447,6 +522,15 @@ export default function App() {
             profile={profile}
             searchQuery={searchQuery}
             initialStoreFilter={shopStoreFilter}
+            lowFodmapOnly={lowFodmapOnly}
+            includeModerateFodmap={includeModerateFodmap}
+            lastSyncedIso={lastSyncedIso}
+            isRefreshingLive={isRefreshingLive}
+            liveRefreshSummary={liveRefreshSummary}
+            liveStatuses={liveStatuses}
+            onToggleLowFodmap={handleToggleLowFodmap}
+            onToggleIncludeModerate={() => setIncludeModerateFodmap((v) => !v)}
+            onRefreshLiveStores={handleRefreshLiveStores}
             onSelectPreset={handleSelectPreset}
             onUpdateLine={handleUpdateLine}
             onAddCustomItem={(item) => setCustomItems((prev) => [...prev, item])}
@@ -516,6 +600,9 @@ export default function App() {
             analysis={analysis}
             profile={profile}
             weekNumber={weekNumber}
+            liveStatuses={liveStatuses}
+            isVerifyingCart={isVerifyingCart}
+            onVerifyCartLive={handleVerifyCartLive}
             onChangeWeek={setWeekNumber}
             onLogOrder={(rec) => {
               setOrderHistory((prev) => [rec, ...prev]);
@@ -575,7 +662,11 @@ export default function App() {
 
       {/* Product Information & Safety Sheet */}
       <ProductDossierModal
-        item={inspectItem}
+        item={inspectItem ? catalogMap[inspectItem.id] ?? inspectItem : null}
+        liveStatus={inspectItem ? liveStatuses[inspectItem.id] : undefined}
+        onLiveStatusUpdate={(itemId, status) =>
+          setLiveStatuses((prev) => ({ ...prev, [itemId]: status }))
+        }
         onClose={() => setInspectItem(null)}
         onAddToBasket={(item) =>
           handleUpdateLine(item.id, 1, item.defaultCadenceWeeks, item.mealSlot)

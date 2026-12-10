@@ -1,12 +1,14 @@
-name: Deploy Real Food Australia to GitHub Pages
+name: Live Sync & Deploy Real Food Australia
 
 on:
   push:
     branches: ['main']
+  schedule:
+    - cron: '0 */6 * * *'
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -24,6 +26,17 @@ jobs:
           node-version: 20
           cache: 'npm'
       - run: npm ci
+      - name: Sync live prices, stock & catalog from 8 Australian stores
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          node scripts/sync-catalog.mjs
+          git config user.name "Real Food Australia Sync Bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add src/data/nationalCatalog.json public/data/liveSyncMeta.json
+          if ! git diff --staged --quiet; then
+            git commit -m "Live sync: update Australian store prices & stock ($(date -u +'%Y-%m-%d %H:%M UTC')) [skip ci]"
+            git push
+          fi
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:

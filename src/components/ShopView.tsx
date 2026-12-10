@@ -8,6 +8,7 @@ import {
   ChevronUp,
   Info,
   SlidersHorizontal,
+  RefreshCw,
 } from 'lucide-react';
 import type {
   CartLine,
@@ -15,11 +16,14 @@ import type {
   DietPreset,
   FoodCategory,
   HouseholdProfile,
+  LiveItemStatus,
   MealSlot,
   StoreId,
 } from '../types';
 import { STORES, STORE_LIST } from '../data/stores';
 import { emptyNutrients } from '../data/catalog';
+import { getItemFodmap, fodmapBadgeText } from '../engine/fodmap';
+import { formatRelativeSyncTime } from '../engine/liveSync';
 
 interface ShopViewProps {
   catalog: CatalogItem[];
@@ -29,6 +33,15 @@ interface ShopViewProps {
   profile: HouseholdProfile;
   searchQuery: string;
   initialStoreFilter?: StoreId | 'all' | 'national';
+  lowFodmapOnly: boolean;
+  includeModerateFodmap: boolean;
+  lastSyncedIso: string | null;
+  isRefreshingLive: boolean;
+  liveRefreshSummary: string | null;
+  liveStatuses: Record<string, LiveItemStatus>;
+  onToggleLowFodmap: () => void;
+  onToggleIncludeModerate: () => void;
+  onRefreshLiveStores: () => void;
   onSelectPreset: (presetId: string) => void;
   onUpdateLine: (itemId: string, qty: number, cadenceWeeks?: number, mealSlot?: MealSlot) => void;
   onAddCustomItem: (item: CatalogItem) => void;
@@ -58,6 +71,15 @@ export const ShopView: React.FC<ShopViewProps> = ({
   profile,
   searchQuery,
   initialStoreFilter = 'all',
+  lowFodmapOnly,
+  includeModerateFodmap,
+  lastSyncedIso,
+  isRefreshingLive,
+  liveRefreshSummary,
+  liveStatuses = {},
+  onToggleLowFodmap,
+  onToggleIncludeModerate,
+  onRefreshLiveStores,
   onSelectPreset,
   onUpdateLine,
   onAddCustomItem,
@@ -81,7 +103,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
 
   useEffect(() => {
     setVisibleCount(36);
-  }, [selectedAisle, selectedStore, inSeasonOnly, sortBy, searchQuery]);
+  }, [selectedAisle, selectedStore, inSeasonOnly, lowFodmapOnly, includeModerateFodmap, sortBy, searchQuery]);
 
   // Custom item form state
   const [customName, setCustomName] = useState('');
@@ -139,6 +161,11 @@ export const ShopView: React.FC<ShopViewProps> = ({
       if (inSeasonOnly && item.peakSeasons && !item.peakSeasons.includes(profile.season)) {
         return false;
       }
+      if (lowFodmapOnly && !item.isNonFood) {
+        const fm = getItemFodmap(item);
+        if (fm.level === 'high') return false;
+        if (!includeModerateFodmap && fm.level === 'moderate') return false;
+      }
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
         const hit =
@@ -166,7 +193,17 @@ export const ShopView: React.FC<ShopViewProps> = ({
       });
     }
     return list;
-  }, [cleanCatalog, selectedStore, selectedAisle, inSeasonOnly, profile.season, searchQuery, sortBy]);
+  }, [
+    cleanCatalog,
+    selectedStore,
+    selectedAisle,
+    inSeasonOnly,
+    lowFodmapOnly,
+    includeModerateFodmap,
+    profile.season,
+    searchQuery,
+    sortBy,
+  ]);
 
   const handleCreateCustom = (e: React.FormEvent) => {
     e.preventDefault();
@@ -364,11 +401,64 @@ export const ShopView: React.FC<ShopViewProps> = ({
               <span>In season now ({profile.season})</span>
             </label>
 
+            <div className="pt-2 border-t border-[var(--border-subtle)] space-y-2">
+              <label className="flex items-center gap-2.5 text-sm font-medium cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={lowFodmapOnly}
+                  onChange={onToggleLowFodmap}
+                  className="w-4 h-4 accent-[var(--accent-forest)]"
+                />
+                <span>Low-FODMAP Friendly Only</span>
+              </label>
+              {lowFodmapOnly && (
+                <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] pl-6 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={includeModerateFodmap}
+                    onChange={onToggleIncludeModerate}
+                    className="w-3.5 h-3.5 accent-[var(--accent-forest)]"
+                  />
+                  <span>Include Moderate serve-limit foods</span>
+                </label>
+              )}
+            </div>
+
             <button
               onClick={() => setShowCustomModal(true)}
               className="w-full py-2.5 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-sm font-semibold hover:border-[var(--accent-forest)] transition cursor-pointer"
             >
               + Add Your Own Item
+            </button>
+          </div>
+
+          {/* Live Store Sync Card */}
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-[var(--accent-forest)] inline-flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                Live Store Feed
+              </span>
+              <span className="text-[11px] text-[var(--text-secondary)]">
+                {formatRelativeSyncTime(lastSyncedIso)}
+              </span>
+            </div>
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+              Prices &amp; stock auto-sync every 6 hours and verify directly against all 8 stores
+              when you view an item or open Checkout.
+            </p>
+            {liveRefreshSummary && (
+              <p className="text-xs font-semibold text-[var(--accent-forest)]">
+                {liveRefreshSummary}
+              </p>
+            )}
+            <button
+              onClick={onRefreshLiveStores}
+              disabled={isRefreshingLive}
+              className="w-full py-2 px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs font-bold hover:border-[var(--accent-forest)] disabled:opacity-60 transition inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshingLive ? 'animate-spin' : ''}`} />
+              {isRefreshingLive ? 'Checking 8 Australian Stores…' : 'Check Live Prices & Stock Now'}
             </button>
           </div>
         </aside>
@@ -487,12 +577,31 @@ export const ShopView: React.FC<ShopViewProps> = ({
                           <span className="font-medium truncate">
                             {store.name}
                           </span>
-                          {shipsNational && (
-                            <span className="shrink-0 font-semibold text-[var(--accent-forest)]">
-                              AU-Wide
-                            </span>
-                          )}
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {lowFodmapOnly && !item.isNonFood && (
+                              <span
+                                className={`font-semibold ${
+                                  getItemFodmap(item).level === 'low'
+                                    ? 'text-emerald-700 dark:text-emerald-400'
+                                    : 'text-amber-700 dark:text-amber-400'
+                                }`}
+                              >
+                                {fodmapBadgeText(getItemFodmap(item).level)}
+                              </span>
+                            )}
+                            {shipsNational && (
+                              <span className="font-semibold text-[var(--accent-forest)]">
+                                AU-Wide
+                              </span>
+                            )}
+                          </div>
                         </div>
+
+                        {liveStatuses[item.id]?.inStock === false && (
+                          <div className="text-xs font-bold text-red-700 dark:text-red-400">
+                            ● Currently out of stock on store
+                          </div>
+                        )}
 
                         <h3
                           onClick={() => onInspectItem(item)}

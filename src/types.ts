@@ -133,6 +133,22 @@ export interface NutrientVector {
   iodine: number;
 }
 
+export type FodmapLevel = 'low' | 'moderate' | 'high' | 'na';
+
+export interface FodmapProfile {
+  level: FodmapLevel;
+  triggers: string[];
+  safeServeNote: string;
+}
+
+export interface LiveItemStatus {
+  priceAud: number;
+  inStock: boolean;
+  checkedAtIso: string;
+  priceChangedFrom?: number;
+  variantId?: string;
+}
+
 export interface ProductResearchDossier {
   farmOrBrandOrigin: string;
   certificationDetails: string;
@@ -171,6 +187,9 @@ export interface CatalogItem {
   storage?: StorageLocation;
   freshnessTip?: string;
   peakSeasons?: Season[];
+  fodmap?: FodmapProfile;
+  inStock?: boolean;
+  lastSyncedIso?: string;
   bulkDiscount?: {
     minQty: number;
     discountedUnitPriceAud: number;
@@ -210,6 +229,7 @@ export interface HouseholdProfile {
   enforceNoFishLunch: boolean;
   enforceStrictOrganic: boolean;
   enforceZeroFarmedSalmon: boolean;
+  enforceLowFodmap?: boolean;
   useBaxterPickup: boolean;
   scaleWithHousehold: boolean;
 }

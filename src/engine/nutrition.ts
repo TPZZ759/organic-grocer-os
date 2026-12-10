@@ -9,6 +9,7 @@ import type {
 import { emptyNutrients } from '../data/catalog';
 import { NRV_PROFILES } from '../data/nrv';
 import { STORES } from '../data/stores';
+import { getItemFodmap } from './fodmap';
 
 export interface StoreOrderSummary {
   storeId: StoreId;
@@ -414,6 +415,29 @@ export function analyzeBasket(
       title: `Preformed Retinol High (${perPersonDaily.retinolUg.toFixed(0)} µg / 3,000 µg UL)`,
       detail: 'Keep liver intake moderate (~50–150 g/week) so preformed retinol stays safely below 3,000 µg/day.',
     });
+  }
+
+  // Optional Low-FODMAP Mode Guardrail
+  if (profile.enforceLowFodmap) {
+    for (const line of lines) {
+      if (line.qtyPerOrder <= 0) continue;
+      const item = catalogMap[line.itemId];
+      if (!item || item.isNonFood) continue;
+      const fodmap = getItemFodmap(item);
+      if (fodmap.level === 'high') {
+        safetyAlerts.push({
+          id: `fodmap_high_${item.id}`,
+          severity: 'warning',
+          title: `High FODMAP: ${item.name} (${fodmap.triggers.join(', ')})`,
+          detail: fodmap.safeServeNote,
+          fixAction: {
+            label: 'Remove from Basket',
+            type: 'remove_item',
+            targetItemId: item.id,
+          },
+        });
+      }
+    }
   }
 
   // Ratios

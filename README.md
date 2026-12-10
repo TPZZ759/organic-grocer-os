@@ -1,10 +1,18 @@
 # Real Food Australia (RFA)
 
-**100% Ad-Free Certified Organic Supermarket — 1,502 Live-Verified Products, 63-Store Australia Delivery Map & Audited Non-Toxic Home Directory — Built for Every Australian.**
+**100% Ad-Free Certified Organic Supermarket — 1,509 Live-Synced Products, Monash-Aligned Low-FODMAP Mode, 63-Store Australia Delivery Map & Audited Non-Toxic Home Directory — Built for Every Australian.**
 
-> **Live Web App (GitHub Pages):** [https://tpzz759.github.io/organic-grocer-os/](https://tpzz759.github.io/organic-grocer-os/)
+> **Live Web App (GitHub Pages — auto-synced every 6 hours):** [https://tpzz759.github.io/organic-grocer-os/](https://tpzz759.github.io/organic-grocer-os/)
 
-Real Food Australia makes it effortless for any Australian household (ages 18 to 85) to browse **1,502 live-verified, in-stock Certified Organic & Biodynamic whole foods** (grass-fed/finished beef & lamb, pasture-raised poultry & eggs, wild-caught seafood only — zero farmed salmon) alongside **318 purity-vetted Non-Toxic Home & Body essentials**, then check out directly on each verified Australian store's official website with items pre-filled in cart.
+Real Food Australia makes it effortless for any Australian household (ages 18 to 85) to browse **1,509 live-synced, in-stock Certified Organic & Biodynamic whole foods** (grass-fed/finished beef & lamb, pasture-raised poultry & eggs, wild-caught seafood only — zero farmed salmon) alongside **316 purity-vetted Non-Toxic Home & Body essentials**, filter for **Low-FODMAP**, verify live prices & stock directly against opposing stores in real time, and check out straight on each store's official website with items pre-filled in cart.
+
+---
+
+## Always-Alive Store Sync & Low-FODMAP Support
+
+- **24/7 Automated 6-Hour Store Sync:** GitHub Actions ([deploy.yml](.github/workflows/deploy.yml)) automatically runs `node scripts/sync-catalog.mjs` every 6 hours to pull fresh prices, stock availability, and newly stocked seasonal products from all 8 Australian Shopify stores and redeploy GitHub Pages automatically.
+- **Real-Time In-Browser Store Verification:** Because all 8 verified Australian Shopify stores support direct browser CORS, Real Food Australia checks live prices & stock straight from the opposing store the moment you open any **Product Safety Report**, click **Check Live Prices & Stock Now** in the shop (verifies 1,000+ SKUs in seconds), or open **Checkout** (auto-verifies every Shopify item before you pay).
+- **Monash-Aligned Low-FODMAP Mode:** Every food product is classified (`Low FODMAP`, `Moderate FODMAP — Serve Limit`, or `High FODMAP`) by scanning both title and full ingredients (catching hidden garlic & onion inside bone broths, sauces, and sausages). Includes a 1-click **Low-FODMAP Friendly Only** shop filter, a dedicated **Low-FODMAP Organic** starter basket, and automatic basket trigger warnings.
 
 ---
 
@@ -78,7 +86,8 @@ Load a complete weekly shop in 1 click, then customise anything:
 3. **Budget Organic** — Lowest-cost 100% certified organic complete nutrition (~$170/wk)
 4. **Food + Clean Home** — Weekly organic groceries + audited non-toxic oral, laundry, dish & body care
 5. **Ships AU-Wide** — 100% Australia-wide deliverable pantry & clean home staples for any postcode
-6. **Clean Home Starter** — Non-toxic bathroom, laundry & kitchen essentials only
+6. **Low-FODMAP Organic** — 100% Certified Organic & Monash-aligned Low-FODMAP (zero onion, garlic, apples, pears, wheat, or high-lactose dairy)
+7. **Clean Home Starter** — Non-toxic bathroom, laundry & kitchen essentials only
 
 ---
 

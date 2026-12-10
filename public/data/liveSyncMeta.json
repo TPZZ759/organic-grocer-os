@@ -1,0 +1,191 @@
+{
+  "syncedAtIso": "2026-12-10T09:49:14.288Z",
+  "totalNationalItems": 1370,
+  "storeCounts": {
+    "lod": 201,
+    "hagens": 89,
+    "wholesome": 340,
+    "partandparcel": 220,
+    "biome": 180,
+    "sprayfree": 140,
+    "featherandbone": 120,
+    "dirtyclean": 80
+  },
+  "flagshipOverrides": {
+    "lod_lemons_3pk": {
+      "priceAud": 4.5,
+      "inStock": true,
+      "variantId": "31958523281526"
+    },
+    "lod_organic_eggs": {
+      "priceAud": 16,
+      "inStock": true,
+      "variantId": "34367759245"
+    },
+    "lod_mungalli_yoghurt_800g": {
+      "priceAud": 18,
+      "inStock": true,
+      "variantId": "44629111144633"
+    },
+    "lod_biodynamic_haloumi": {
+      "priceAud": 10.95,
+      "inStock": true,
+      "variantId": "44627981238457"
+    },
+    "lod_spinach_120g": {
+      "priceAud": 5,
+      "inStock": true,
+      "variantId": "43681412645049"
+    },
+    "lod_cucumber_250g": {
+      "priceAud": 4.5,
+      "inStock": true,
+      "variantId": "43662772502713"
+    },
+    "lod_red_capsicum": {
+      "priceAud": 6,
+      "inStock": true,
+      "variantId": "43531179884729"
+    },
+    "lod_round_tomatoes_1kg": {
+      "priceAud": 14,
+      "inStock": true,
+      "variantId": "43531107762361"
+    },
+    "lod_parsley": {
+      "priceAud": 5.5,
+      "inStock": true,
+      "variantId": "32084579090550"
+    },
+    "lod_red_onions_500g": {
+      "priceAud": 5.5,
+      "inStock": true,
+      "variantId": "43483325694137"
+    },
+    "lod_avocado": {
+      "priceAud": 4.4,
+      "inStock": true,
+      "variantId": "42390065053881"
+    },
+    "hagens_lamb_loin_chops": {
+      "priceAud": 27.95,
+      "inStock": true,
+      "variantId": "15671390011435"
+    },
+    "hagens_whole_chicken": {
+      "priceAud": 32.5,
+      "inStock": true,
+      "variantId": "41732031250547"
+    },
+    "hagens_beef_mince_1kg": {
+      "priceAud": 33.5,
+      "inStock": true,
+      "variantId": "41669680070771"
+    },
+    "hagens_eye_fillet": {
+      "priceAud": 52.5,
+      "inStock": true,
+      "variantId": "41669666668659"
+    },
+    "hagens_scotch_fillet": {
+      "priceAud": 45.7,
+      "inStock": true,
+      "variantId": "41669653299315"
+    },
+    "hagens_porterhouse": {
+      "priceAud": 40.5,
+      "inStock": true,
+      "variantId": "41669632458867"
+    },
+    "hagens_beef_bone_broth": {
+      "priceAud": 15,
+      "inStock": true,
+      "variantId": "31626781982835"
+    },
+    "hagens_chicken_breast": {
+      "priceAud": 18.5,
+      "inStock": true,
+      "variantId": "15687208206379"
+    },
+    "hagens_chicken_drumsticks": {
+      "priceAud": 14,
+      "inStock": true,
+      "variantId": "15687207616555"
+    },
+    "hagens_beef_liver_mince": {
+      "priceAud": 20,
+      "inStock": true,
+      "variantId": "39311712780403"
+    },
+    "hagens_chicken_thigh": {
+      "priceAud": 19.9,
+      "inStock": true,
+      "variantId": "15687207878699"
+    },
+    "hagens_lamb_chump_chops": {
+      "priceAud": 25.9,
+      "inStock": true,
+      "variantId": "15671389880363"
+    },
+    "hagens_chicken_bone_broth": {
+      "priceAud": 15,
+      "inStock": true,
+      "variantId": "31626783424627"
+    },
+    "hagens_natural_bacon": {
+      "priceAud": 17,
+      "inStock": true,
+      "variantId": "31626783326323"
+    },
+    "hagens_pork_fennel_sausage": {
+      "priceAud": 18.5,
+      "inStock": true,
+      "variantId": "31626782867571"
+    },
+    "aop_good_bones_broth": {
+      "priceAud": 8,
+      "inStock": true,
+      "variantId": "50048686850271"
+    },
+    "aop_ceremonial_matcha": {
+      "priceAud": 38,
+      "inStock": true,
+      "variantId": "48470695706847"
+    },
+    "nt_thrive_tallow_balm": {
+      "priceAud": 34,
+      "inStock": true,
+      "variantId": "47246328037599"
+    },
+    "wholesome_goodfish_sardines": {
+      "priceAud": 7,
+      "inStock": true,
+      "variantId": "46887545831647"
+    },
+    "nt_dr_bronners_castile": {
+      "priceAud": 38,
+      "inStock": true,
+      "variantId": "46673620336863"
+    },
+    "biome_insect_repellent": {
+      "priceAud": 15.73,
+      "inStock": true,
+      "variantId": "68696079958244"
+    },
+    "nt_soapberries_laundry": {
+      "priceAud": 14.17,
+      "inStock": true,
+      "variantId": "49753790775524"
+    },
+    "biome_hurraw_lip_balm": {
+      "priceAud": 7.48,
+      "inStock": true,
+      "variantId": "43111021543652"
+    },
+    "nt_honeybee_glass_kitchen": {
+      "priceAud": 28.41,
+      "inStock": true,
+      "variantId": "43253375074532"
+    }
+  }
+}
