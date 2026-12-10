@@ -1,5 +1,5 @@
 {
-  "syncedAtIso": "2026-12-10T09:49:14.288Z",
+  "syncedAtIso": "2026-12-10T09:56:52.695Z",
   "totalNationalItems": 1370,
   "storeCounts": {
     "lod": 201,
@@ -143,47 +143,47 @@
       "variantId": "31626782867571"
     },
     "aop_good_bones_broth": {
-      "priceAud": 8,
+      "priceAud": 7,
       "inStock": true,
       "variantId": "50048686850271"
     },
     "aop_ceremonial_matcha": {
-      "priceAud": 38,
+      "priceAud": 29,
       "inStock": true,
       "variantId": "48470695706847"
     },
     "nt_thrive_tallow_balm": {
-      "priceAud": 34,
+      "priceAud": 27,
       "inStock": true,
       "variantId": "47246328037599"
     },
     "wholesome_goodfish_sardines": {
-      "priceAud": 7,
+      "priceAud": 5,
       "inStock": true,
       "variantId": "46887545831647"
     },
     "nt_dr_bronners_castile": {
-      "priceAud": 38,
+      "priceAud": 29,
       "inStock": true,
       "variantId": "46673620336863"
     },
     "biome_insect_repellent": {
-      "priceAud": 15.73,
+      "priceAud": 19.95,
       "inStock": true,
       "variantId": "68696079958244"
     },
     "nt_soapberries_laundry": {
-      "priceAud": 14.17,
+      "priceAud": 17.97,
       "inStock": true,
       "variantId": "49753790775524"
     },
     "biome_hurraw_lip_balm": {
-      "priceAud": 7.48,
+      "priceAud": 8.95,
       "inStock": true,
       "variantId": "43111021543652"
     },
     "nt_honeybee_glass_kitchen": {
-      "priceAud": 28.41,
+      "priceAud": 34,
       "inStock": true,
       "variantId": "43253375074532"
     }
